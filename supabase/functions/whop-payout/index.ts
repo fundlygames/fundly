@@ -7,7 +7,7 @@ import { fundedPayoutCap, PAYOUT_MAX } from "../_shared/payout-cap.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, handleCors, jsonResponse } from "../_shared/cors.ts";
-import { isAdminRequest } from "../_shared/admin.ts";
+import { isAdminUserRequest } from "../_shared/admin.ts";
 import { whopFetch, mapKycStatus } from "../_shared/whop.ts";
 import { RISK_CRITICAL } from "../_shared/risk.ts";
 
@@ -46,7 +46,7 @@ serve(async (req) => {
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-  if (!(await isAdminRequest(req))) {
+  if (!(await isAdminUserRequest(req))) {
     return jsonResponse({ error: "Nemáte oprávnění." }, 401);
   }
 

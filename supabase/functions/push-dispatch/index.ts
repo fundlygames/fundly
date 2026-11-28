@@ -19,7 +19,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
-import { isAdminRequest } from "../_shared/admin.ts";
+import { isAdminRequest, isCronRequest } from "../_shared/admin.ts";
 import { claimOnce, pushConfigured, sendToUser } from "../_shared/push.ts";
 import { MATCH_LEAD_MAX_MIN, MATCH_LEAD_MIN_MIN, matchDue, matchPayload } from "../_shared/push-texts.ts";
 
@@ -29,7 +29,7 @@ serve(async (req) => {
   const cors = handleCors(req);
   if (cors) return cors;
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-  if (!(await isAdminRequest(req))) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!(await isCronRequest(req)) && !(await isAdminRequest(req))) return jsonResponse({ error: "Unauthorized" }, 401);
 
   let dryRun = false;
   try { dryRun = !!(await req.json())?.dry_run; } catch { /* prázdné tělo */ }

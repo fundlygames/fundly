@@ -119,3 +119,6 @@ verify_jwt = false
 
 [functions.referral-get]
 verify_jwt = false
+
+[functions.mfa-device]
+verify_jwt = false

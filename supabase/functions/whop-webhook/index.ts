@@ -9,7 +9,7 @@ import { markRedeemed } from "../_shared/capacity.ts";
 import { sendEmail, purchaseConfirmedHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { secureUserForPurchase } from "../_shared/mailbox.ts";
-import { applyPaidReferral, revokeReferralForPayment } from "../_shared/referral.ts";
+import { escapeLike, applyPaidReferral, revokeReferralForPayment } from "../_shared/referral.ts";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
 
@@ -375,12 +375,41 @@ serve(async (req) => {
           break;
         }
 
+        // E-mail z checkout formuláře ≠ e-mail Whop účtu (audit S5): kontroly v whop-checkout
+        // (jeden aktivní účet, nárok na reset, voucher) běžely nad e-mailem, který kdokoli napíše
+        // do formuláře — účet ale vzniká na e-mail Whop účtu. Platba je zaplacená, takže účet
+        // založíme, ale kontroly zopakujeme pro skutečný e-mail a nesrovnalost označíme do adminu.
+        const accFlags: string[] = [];
+        let resetAllowed = !!metadata.reset_account_id;
+        const checkoutEmail = typeof metadata.email === "string" ? metadata.email.trim().toLowerCase() : "";
+        const realEmail = String(email).trim().toLowerCase();
+        if (checkoutEmail && checkoutEmail !== realEmail) {
+          accFlags.push("email_mismatch");
+          const { data: activeOnReal } = await supabase
+            .from("challenge_accounts").select("id")
+            .ilike("email", escapeLike(String(email).trim()))
+            .in("state", ["active", "funded", "pending_approval"])
+            .limit(1).maybeSingle();
+          if (activeOnReal) accFlags.push("multi_active");
+          if (metadata.reset_account_id) {
+            const { data: resetAcc } = await supabase
+              .from("challenge_accounts").select("email").eq("id", String(metadata.reset_account_id)).maybeSingle();
+            if (String(resetAcc?.email ?? "").trim().toLowerCase() !== realEmail) {
+              // cizí spálený účet — reset se mu nespotřebuje, nákup se označí
+              accFlags.push("reset_foreign");
+              resetAllowed = false;
+            }
+          }
+          if (metadata.referral_voucher_id || metadata.referral_attribution_id) accFlags.push("referral_email_mismatch");
+          console.error(`whop-webhook EMAIL_MISMATCH: platba ${data.id}, příznaky ${accFlags.join(",")}`);
+        }
+
         const user = await findOrCreateUser(supabase, String(email));
         // Účet s touhle adresou mohl předem založit kdokoli (e-mail se při registraci neověřuje).
         // Neověřenému, ne-čerstvému účtu změníme heslo a zahodíme relace — dovnitř se dostane jen
         // majitel schránky přes odkaz z e-mailu níže (viz _shared/mailbox.ts).
         if (user) {
-          const access = await secureUserForPurchase(supabase, user);
+          const access = await secureUserForPurchase(supabase, user, Date.now(), typeof metadata.checkout_ip === "string" ? metadata.checkout_ip : null);
           if (access === "reset" || access === "reset_failed") {
             console.error(`whop-webhook MAILBOX_UNVERIFIED: ${access} pro uživatele ${user.id} (účet vznikl ${user.created_at}, nákup ${data.id})`);
           }
@@ -402,6 +431,7 @@ serve(async (req) => {
           payment_fingerprint: extractPaymentFingerprint(data),
           phase_started_at: new Date().toISOString(),
           whop_payment_id: String(data.id),
+          ...(accFlags.length ? { flags: accFlags } : {}),
         });
         if (accInsertError) {
           // souběžné doručení už účet založilo (unique whop_payment_id) → hotovo
@@ -411,7 +441,7 @@ serve(async (req) => {
 
         // Reset po spálení: starý spálený účet dostane flag "reset_used", aby se
         // zlevněný reset nedal použít opakovaně na ten samý účet.
-        if (metadata.reset_account_id) {
+        if (metadata.reset_account_id && resetAllowed) {
           try {
             const { data: old } = await supabase
               .from("challenge_accounts")

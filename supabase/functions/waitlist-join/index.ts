@@ -3,6 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail, waitlistJoinedHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { packageByKey } from "../_shared/packages.ts";
@@ -29,6 +30,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    // limit volání z jedné IP (audit S8)
+    if (!(await ipAllowed(supabase, req, "waitlist-join", 10, 3600))) return rateLimitedResponse();
 
     // e-mail může na waitlistu být jen jednou — opakované přihlášení tiše
     // aktualizuje jen preferovaný balíček, nezaloží duplicitu.

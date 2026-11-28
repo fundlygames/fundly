@@ -381,6 +381,7 @@ serve(async (req) => {
           funded_at: phaseStamps.funded_at ?? account.funded_at,
           created_at: account.created_at,
           betting_profile: bettingProfile ?? account.betting_profile,
+          flags: Array.isArray(account.flags) ? account.flags : [],
         });
         const finalScore = (riskScore ?? 0) + serverRisk.score;
         const finalReasons = [...riskReasons, ...serverRisk.reasons].slice(0, 15);

@@ -11,7 +11,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import WebSocket from "npm:ws@8.18.0";
 import { jsonResponse } from "../_shared/cors.ts";
-import { isValidAdminKey } from "../_shared/admin.ts";
+import { isCronOrAdminKey } from "../_shared/admin.ts";
 
 // Každý běh drží spojení ~115 s a cron ho spouští každou minutu → běhy se překrývají a vždy
 // běží aspoň jedno spojení (odds-api povoluje 2 na klíč). Navazování přes lastSeq jsme
@@ -209,7 +209,7 @@ async function run(apiKey: string) {
 
 serve(async (req) => {
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-  if (!(await isValidAdminKey(req))) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!(await isCronOrAdminKey(req))) return jsonResponse({ error: "Unauthorized" }, 401);
   const apiKey = Deno.env.get("ODDS_API_KEY");
   if (!apiKey) return jsonResponse({ skipped: true, reason: "ODDS_API_KEY not set" });
   const task = run(apiKey).catch((e) => console.error("odds-stream", e));

@@ -553,7 +553,7 @@ if (heroEl) heroSentinel.observe(heroEl);
         body: JSON.stringify({ email, password, lang: (document.documentElement.lang || "en") }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(res.status === 400 && /password/i.test(String(data.error)) ? tr("forms.errWeakPassword") : res.status === 400 && /e-?mail/i.test(String(data.error)) ? tr("co.errInvalidEmail") : tr("forms.previewFailed"));
+      if (!res.ok) throw new Error(res.status === 429 ? tr("co.errRateLimited") : res.status === 400 && /password/i.test(String(data.error)) ? tr("forms.errWeakPassword") : res.status === 400 && /e-?mail/i.test(String(data.error)) ? tr("co.errInvalidEmail") : tr("forms.previewFailed"));
 
       // This e-mail already had an account (most commonly: registered at
       // checkout, which no longer sets a password there — see checkout.js) —

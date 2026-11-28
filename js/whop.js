@@ -184,6 +184,15 @@ function randomId() {
     return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
   });
 }
+// token důvěryhodného zařízení pro 2FA — vydává ho server (mfa-device), tady se jen uchová
+const MFA_TOKEN_KEY = "fundly_mfa_device_token";
+function getMfaDeviceToken() {
+  try { return localStorage.getItem(MFA_TOKEN_KEY) || ""; } catch (e) { return ""; }
+}
+function setMfaDeviceToken(tok) {
+  try { localStorage.setItem(MFA_TOKEN_KEY, tok); } catch (e) { /* storage blocked — the code is asked for next time */ }
+}
+
 function getDeviceId() {
   try {
     let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -287,24 +296,17 @@ const FundlyAuth = {
     if (error || !data) return null;
     if (data.nextLevel !== "aal2" || data.currentLevel === data.nextLevel) return null;
 
-    const deviceId = getDeviceId();
-    if (deviceId) {
+    // důvěryhodné zařízení ověřuje server (token vydaný po zadání kódu, audit S6)
+    if (getMfaDeviceToken()) {
       try {
-        const { data: userData } = await client.auth.getUser();
-        const userId = userData?.user?.id;
-        if (userId) {
-          const { data: trusted } = await client
-            .from("mfa_trusted_devices")
-            .select("id, expires_at")
-            .eq("user_id", userId)
-            .eq("device_id", deviceId)
-            .gt("expires_at", new Date().toISOString())
-            .maybeSingle();
-          if (trusted) {
-            client.from("mfa_trusted_devices").update({ last_used_at: new Date().toISOString() }).eq("id", trusted.id).then(() => {});
-            return null; // trusted device — skip the code prompt
-          }
-        }
+        const { data: sess } = await client.auth.getSession();
+        const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/mfa-device`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.session?.access_token || ""}`, ...this.deviceHeaders() },
+          body: JSON.stringify({ action: "check" }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (res.ok && out.trusted) return null; // trusted device — skip the code prompt
       } catch (e) { /* lookup failed → fall through, ask for the code as usual */ }
     }
 
@@ -330,15 +332,21 @@ const FundlyAuth = {
     const deviceId = getDeviceId();
     if (!deviceId) return;
     try {
-      const { data: userData } = await client.auth.getUser();
-      const userId = userData?.user?.id;
-      if (!userId) return;
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-      await client.from("mfa_trusted_devices").upsert(
-        { user_id: userId, device_id: deviceId, expires_at: expiresAt, last_used_at: new Date().toISOString() },
-        { onConflict: "user_id,device_id" },
-      );
+      const { data: sess } = await client.auth.getSession();
+      const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/mfa-device`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.session?.access_token || ""}` },
+        body: JSON.stringify({ action: "trust", deviceId }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.token) setMfaDeviceToken(out.token);
     } catch (e) { /* best-effort — a failed save just means the code is asked for again next time */ }
+  },
+
+  // hlavička s tokenem důvěryhodného zařízení pro citlivé funkce (request-payout, profile-update)
+  deviceHeaders() {
+    const tok = getMfaDeviceToken();
+    return tok ? { "x-device-token": tok } : {};
   },
 
   async getUser() {

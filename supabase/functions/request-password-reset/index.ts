@@ -9,6 +9,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { allow } from "../_shared/throttle.ts";
 import { userLang } from "../_shared/user-lang.ts";
@@ -66,6 +67,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    // limit volání z jedné IP (audit S8)
+    if (!(await ipAllowed(supabase, req, "request-password-reset", 10, 3600))) return rateLimitedResponse();
 
     // Nejvýš 1 reset e-mail za minutu na adresu — jinak šlo cizí schránku zahltit.
     // Odpověď je stejná i při omezení (viz "Same response either way").

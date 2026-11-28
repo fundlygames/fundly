@@ -9,7 +9,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "../_shared/cors.ts";
-import { isValidAdminKey } from "../_shared/admin.ts";
+import { isCronOrAdminKey } from "../_shared/admin.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { whopFetch } from "../_shared/whop.ts";
 import { PACKAGES, whopPlanId } from "../_shared/packages.ts";
@@ -43,7 +43,7 @@ async function expectStatus(url: string, want: number[], init?: RequestInit): Pr
 
 serve(async (req) => {
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-  if (!(await isValidAdminKey(req))) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!(await isCronOrAdminKey(req))) return jsonResponse({ error: "Unauthorized" }, 401);
 
   const body = await req.json().catch(() => ({}));
   const dry = body.dry_run === true;

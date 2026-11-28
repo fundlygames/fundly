@@ -9,6 +9,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmail, checkoutWelcomeHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { allow } from "../_shared/throttle.ts";
+import { recordSignupIp } from "../_shared/mailbox.ts";
+import { clientIp } from "../_shared/rate-limit.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
@@ -31,6 +33,12 @@ serve(async (req) => {
     // Smí se poslat jen těsně po SKUTEČNÉ registraci v checkoutu (účet s tímhle e-mailem
     // vznikl před chvílí) a nejvýš 1× za 24 h — dřív šlo "uvítací" e-mail poslat komukoli.
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // hash IP k právě založenému účtu (whop-webhook podle něj pozná čerstvou registraci kupujícího, audit N8)
+    const { data: freshId } = await supabase.rpc("recent_signup_user_id", { p_email: email, p_minutes: 15 });
+    if (typeof freshId === "string" && freshId) {
+      const { data: u } = await supabase.auth.admin.getUserById(freshId);
+      if (u?.user) await recordSignupIp(supabase, u.user, clientIp(req));
+    }
     const { data: fresh } = await supabase.rpc("recent_signup_exists", { p_email: email, p_minutes: 15 });
     if (fresh !== true || !(await allow(supabase, `welcome:${email.toLowerCase()}`, 24 * 3600_000))) {
       return jsonResponse({ ok: true });

@@ -675,6 +675,8 @@
         showSoldOut();
       } else if (err.code === "ALREADY_ACTIVE") {
         showFallback(t("forms.alreadyActive"), null, true);
+      } else if (err.code === "RATE_LIMITED") {
+        showFallback(t("co.errRateLimited"), null, true);
       } else {
         showFallback(err.message, state.checkoutUrl);
       }

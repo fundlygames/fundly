@@ -5,6 +5,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail } from "../_shared/email.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,6 +23,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    // limit volání z jedné IP (audit S8)
+    if (!(await ipAllowed(supabase, req, "support-submit", 10, 3600))) return rateLimitedResponse();
 
     const { email, subject, message, source } = await req.json();
     if (!EMAIL_RE.test(String(email ?? ""))) {

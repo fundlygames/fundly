@@ -3,7 +3,7 @@
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-admin-key",
+    "authorization, x-client-info, apikey, content-type, x-admin-key, x-device-token",
 };
 
 // Vrátí odpověď na OPTIONS preflight, jinak null (pokračuj v obsluze).

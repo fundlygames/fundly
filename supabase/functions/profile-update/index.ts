@@ -5,6 +5,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { mfaSatisfied, MFA_REQUIRED_MSG } from "../_shared/mfa.ts";
 
 // Přezdívka je veřejná (leaderboard-get) — základní filtr proti sprostým/
 // urážlivým slovům v jazycích, které web podporuje (en/cs/es/pl/sk/hu).
@@ -61,6 +62,10 @@ serve(async (req) => {
       patch.leaderboard_opt_in = !!body.leaderboardOptIn;
     }
     if (body.payoutMethod !== undefined) {
+      // změna výplatní metody u účtu s 2FA jen po ověřeném kódu (audit S6)
+      if (!(await mfaSatisfied(supabase, user, token, req))) {
+        return jsonResponse({ error: MFA_REQUIRED_MSG, code: "MFA_REQUIRED" }, 403);
+      }
       patch.payout_method = String(body.payoutMethod ?? "").trim().slice(0, 100) || null;
     }
     if (!Object.keys(patch).length) {
