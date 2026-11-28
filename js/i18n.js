@@ -1303,7 +1303,33 @@ const FUNDLY_I18N = (() => {
     return localStorage.getItem(STORAGE_KEY) || document.documentElement.dataset.lang || "en";
   }
 
+  // Jazykové balíky, které se stahují až při potřebě (např. dashboard v es/pl/hu, audit S11):
+  // lazy("pl", "js/i18n-dash-pl.js?v=…"). Do načtení platí angličtina, pak se texty překreslí.
+  const LAZY = {};
+  function lazy(lang, url) {
+    if (!LAZY[lang]) LAZY[lang] = [];
+    LAZY[lang].push({ url, state: "idle" });
+    // jazyk už byl nastaven (detectAndApply běží hned při načtení i18n.js) → stáhnout hned
+    if (document.documentElement.dataset.lang === lang) loadLazy(lang);
+  }
+  function loadLazy(lang) {
+    for (const item of LAZY[lang] || []) {
+      if (item.state !== "idle") continue;
+      item.state = "loading";
+      const el = document.createElement("script");
+      el.src = item.url;
+      const done = () => {
+        item.state = "done";
+        if (document.documentElement.dataset.lang === lang) applyTranslations(lang);
+      };
+      el.onload = done;
+      el.onerror = () => { item.state = "done"; };
+      document.head.appendChild(el);
+    }
+  }
+
   function applyTranslations(lang) {
+    loadLazy(lang);
     document.documentElement.lang = lang;
     document.documentElement.dataset.lang = lang;
     // titulek karty: <html data-i18n-doc-title="meta.index">
@@ -1425,7 +1451,7 @@ const FUNDLY_I18N = (() => {
     if (e.target.matches("select.lang-switch")) setLang(e.target.value);
   });
 
-  return { t, tf, extend, setLang, getLang, SUPPORTED, refresh: () => applyTranslations(getLang()) };
+  return { t, tf, extend, lazy, setLang, getLang, SUPPORTED, refresh: () => applyTranslations(getLang()) };
 })();
 
 // Exposed only as window.t (never a bare top-level `t`) — a page-wide
