@@ -7,6 +7,7 @@ import { userLang } from "./user-lang.ts";
 import { packageByKey, resetPrice, currencyForLang } from "./packages.ts";
 import { isExcludedFromExpiry } from "./phase-expiry.ts";
 import { lossLimitBreach, type LossAccount, type LossTicket } from "./loss-limits.ts";
+import { fetchAllTickets } from "./account-tickets.ts";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
 
@@ -20,11 +21,8 @@ export async function enforceLossLimits(supabase: any, accountId: string, dryRun
   if (!acc) return null;
   // interní / testovací účty (@fundly.games, balíček "test") se nezavírají — stejně jako u časového limitu
   if (isExcludedFromExpiry(acc, [])) return null;
-  const { data: tix } = await supabase
-    .from("tickets")
-    .select("stake, payout, status, placed_at, settled_at")
-    .eq("account_id", accountId);
-  const reason = lossLimitBreach(acc as LossAccount, (tix ?? []) as LossTicket[], Date.now());
+  const tix = await fetchAllTickets(supabase, accountId); // po stránkách — audit S3
+  const reason = lossLimitBreach(acc as LossAccount, tix as LossTicket[], Date.now());
   if (!reason) return null;
 
   const enforce = Deno.env.get("LOSS_LIMIT_ENFORCE") !== "false" && !dryRun;
@@ -37,7 +35,7 @@ export async function enforceLossLimits(supabase: any, accountId: string, dryRun
     .from("challenge_accounts")
     .update({ state: "breached", breach_reason: reason, pending_phase: null, synced_at: new Date().toISOString() })
     .eq("id", accountId)
-    .in("state", ["active", "pending_approval"])
+    .in("state", ["active", "pending_approval", "funded"])
     .select("id");
   if (error) { console.error("loss-limits close selhalo:", accountId, error); return null; }
   console.error(`loss-limits CLOSED: account ${accountId} — ${reason}`);

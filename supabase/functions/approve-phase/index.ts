@@ -19,6 +19,7 @@ import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { isAdminRequest } from "../_shared/admin.ts";
 import { sendEmail, phase1PassedHtml, fundedHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
+import { fetchAllTickets, phaseRequirement, ticketBalance } from "../_shared/account-tickets.ts";
 import { packageByKey } from "../_shared/packages.ts";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
@@ -55,7 +56,7 @@ serve(async (req) => {
 
     const { data: account, error: fetchError } = await supabase
       .from("challenge_accounts")
-      .select("id, user_id, email, package_key, state, phase, pending_phase, phase_balance, phase1_completed_at, phase2_completed_at, funded_at, kyc_status")
+      .select("id, user_id, email, package_key, state, phase, pending_phase, phase_balance, phase1_completed_at, phase2_completed_at, funded_at, kyc_status, capital, phase_baseline, phase_started_at")
       .eq("id", accountId)
       .maybeSingle();
     if (fetchError) throw fetchError;
@@ -79,6 +80,19 @@ serve(async (req) => {
     const now = new Date().toISOString();
     const pkg = packageByKey(String(account.package_key ?? ""));
 
+    // Před schválením ověřit z TIKETŮ, že fáze je opravdu splněná (audit V4). Admin může
+    // vědomě schválit i tak (forceApprove: true), ale musí to udělat výslovně.
+    const tickets = await fetchAllTickets(supabase, accountId);
+    const phaseReq = phaseRequirement({ capital: account.capital, phase: account.phase, phase_baseline: account.phase_baseline, phase_started_at: account.phase_started_at }, tickets);
+    if (action === "approve" && !phaseReq.met && body.forceApprove !== true) {
+      return jsonResponse({
+        error: `Podle tiketů fáze splněná není: zisk $${phaseReq.profit.toFixed(0)} / cíl $${phaseReq.target.toFixed(0)}, kvalifikačních tipů ${phaseReq.qualifying} / 5.`,
+        unmet: phaseReq,
+      }, 400);
+    }
+    // výchozí zůstatek další fáze nesmí být vyšší než zůstatek podle tiketů
+    const serverBalance = ticketBalance(Number(account.capital) || 0, tickets);
+
     if (action === "reject") {
       const { error: updateError } = await supabase
         .from("challenge_accounts")
@@ -95,7 +109,7 @@ serve(async (req) => {
     // approve — fáze se posune, účet se resetuje na fresh start dané fáze
     const newPhase = account.pending_phase; // 2 nebo 3 (funded)
     const newState = newPhase === 3 ? "funded" : "active";
-    const baseline = Number(account.phase_balance) || 0;
+    const baseline = Math.min(Number(account.phase_balance) || serverBalance, serverBalance);
 
     const stamps: Record<string, string> = {};
     if (newPhase === 2 && !account.phase1_completed_at) stamps.phase1_completed_at = now;
@@ -117,7 +131,8 @@ serve(async (req) => {
         admin_note: note,
         ...stamps,
       })
-      .eq("id", accountId);
+      .eq("id", accountId)
+      .eq("state", "pending_approval"); // dva admini naraz → zapíše jen první (audit N6)
     if (updateError) throw updateError;
 
     if (account.email && pkg) {

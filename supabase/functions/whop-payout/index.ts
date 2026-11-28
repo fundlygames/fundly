@@ -2,6 +2,8 @@
 // POST { accountId, amount, payoutId? } + hlavička x-admin-key → { status, transferId }
 // S payoutId se schvaluje existující žádost hráče (status pending → paid),
 // bez payoutId se zakládá nový payout záznam jako doposud.
+import { fetchAllTickets } from "../_shared/account-tickets.ts";
+import { fundedPayoutCap, PAYOUT_MAX } from "../_shared/payout-cap.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, handleCors, jsonResponse } from "../_shared/cors.ts";
@@ -77,16 +79,24 @@ serve(async (req) => {
       return jsonResponse({ status: "rejected" });
     }
 
-    if (payoutAmount <= 0 || payoutAmount > 100000) {
-      return jsonResponse({ error: "Amount must be $1–$100,000." }, 400);
+    if (payoutAmount <= 0 || payoutAmount > PAYOUT_MAX) {
+      return jsonResponse({ error: `Částka musí být $1–$${PAYOUT_MAX.toLocaleString("en-US")} (max. na jednu odměnu).` }, 400);
     }
 
     const { data: account } = await supabase
       .from("challenge_accounts")
-      .select("id, email, kyc_status, risk_score, risk_reasons")
+      .select("id, email, kyc_status, risk_score, risk_reasons, state, flags, capital, funded_at, phase_started_at")
       .eq("id", String(accountId))
       .maybeSingle();
     if (!account) return jsonResponse({ error: "Účet nenalezen." }, 404);
+
+    // ---------- pojistky nezávislé na adminovi (audit V5) ----------
+    if (account.state !== "funded") {
+      return jsonResponse({ error: `Účet není Partner (stav "${account.state}") — výplata není možná.` }, 400);
+    }
+    if (!(Array.isArray(account.flags) && account.flags.includes("activation_paid"))) {
+      return jsonResponse({ error: "Hráč nemá zaplacený aktivační poplatek." }, 400);
+    }
 
     // Whop user id příjemce bereme z payloadu jeho poslední úspěšné platby.
     const { data: payment } = await supabase
@@ -132,10 +142,10 @@ serve(async (req) => {
         console.error("KYC read před payoutem selhal:", e);
       }
     }
-    if (kycStatus === "failed") {
-      // žádost NECHÁVÁME ve stavu pending
+    if (kycStatus !== "verified") {
+      // žádost NECHÁVÁME ve stavu pending (dřív prošel i stav "unknown")
       return jsonResponse(
-        { error: "Hráč nemá dokončené ověření identity (KYC) ve Whopu." },
+        { error: `Hráč nemá dokončené ověření identity (KYC) ve Whopu (stav: ${kycStatus}).` },
         400,
       );
     }
@@ -196,6 +206,35 @@ serve(async (req) => {
       }
     }
 
+    // Strop podle tiketů Partner fáze (stejný výpočet jako request-payout) — chrání i před překlepem
+    // v částce. Výplata, kterou právě posíláme, se do "už vyplaceno" nepočítá.
+    {
+      const fundedSince = account.funded_at ?? account.phase_started_at ?? null;
+      const tickets = await fetchAllTickets(supabase, account.id);
+      const { data: paidRows } = await supabase
+        .from("payouts").select("id, amount, created_at").eq("account_id", account.id).in("status", ["paid", "sent", "processing"]);
+      const sinceMs = fundedSince ? new Date(fundedSince).getTime() : 0;
+      const paid = (paidRows ?? []).filter((r: { id: string; created_at: string }) => r.id !== payout.id && new Date(r.created_at).getTime() >= sinceMs);
+      const alreadyPaid = paid.reduce((s: number, r: { amount: number | string }) => s + (Number(r.amount) || 0), 0);
+      const lastPaidAt = paid.map((r: { created_at: string }) => r.created_at).sort().pop() ?? null;
+      const check = fundedPayoutCap({ capital: Number(account.capital) || 0, fundedSince, lastPayoutAt: lastPaidAt, tickets, alreadyPaid });
+      if (payoutAmount > check.cap + 0.5) {
+        return jsonResponse({
+          error: `Částka $${payoutAmount} je nad nárokem podle tiketů ($${Math.floor(check.cap)}): ${check.reason ?? "zisk Partner fáze nestačí"}.`,
+          cap: check.cap,
+        }, 400);
+      }
+    }
+
+    // Atomicky převzít žádost (pending → processing) — dvě souběžná volání nepošlou dva převody (audit S2)
+    const { data: claimed } = await supabase
+      .from("payouts").update({ status: "processing" })
+      .eq("id", payout.id).eq("status", "pending")
+      .select("id").maybeSingle();
+    if (!claimed) {
+      return jsonResponse({ error: "Tato žádost se už zpracovává nebo byla zpracována." }, 409);
+    }
+
     try {
       const transfer = await createWhopTransfer({
         amount: payoutAmount,
@@ -221,6 +260,8 @@ serve(async (req) => {
           .from("challenge_accounts")
           .update({ kyc_status: "unknown" })
           .eq("id", account.id);
+        // převod neproběhl → žádost zpátky do fronty
+        await supabase.from("payouts").update({ status: "pending" }).eq("id", payout.id).eq("status", "processing");
         return jsonResponse(
           { error: "Hráč nemá dokončené ověření identity (KYC) ve Whopu." },
           400,
