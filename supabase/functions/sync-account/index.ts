@@ -109,9 +109,14 @@ serve(async (req) => {
           .filter((r: unknown) => typeof r === "string" && (r as string).length <= 100)
           .slice(0, 10)
       : [];
-    const flags = Array.isArray(body.flags)
+    // Klient smí poslat jen příznaky strategií ze svých tiketů. Příznaky, které patří serveru
+    // (aktivační poplatek, reset, refundace…), se od klienta NIKDY nepřebírají ani nemažou —
+    // dřív se celý seznam přepsal klientským, takže upravený prohlížeč si mohl sám přidat
+    // "activation_paid" a další sync ho naopak poctivému hráči smazal (audit S14).
+    const CLIENT_FLAGS = new Set(["arbitrage", "value"]);
+    const clientFlags: string[] = Array.isArray(body.flags)
       ? body.flags
-          .filter((f: unknown) => typeof f === "string" && (f as string).length <= 40)
+          .filter((f: unknown) => typeof f === "string" && CLIENT_FLAGS.has(f as string))
           .slice(0, 10)
       : [];
 
@@ -141,7 +146,7 @@ serve(async (req) => {
     // challenge účet přihlášeného hráče (nejnovější)
     const { data: account } = await supabase
       .from("challenge_accounts")
-      .select("id, email, package_key, state, phase, pending_phase, tickets_total, created_at, phase1_completed_at, phase2_completed_at, funded_at, signup_ip, payment_fingerprint, betting_profile, capital, phase_started_at, phase_baseline, breach_reason")
+      .select("id, email, package_key, state, phase, pending_phase, tickets_total, created_at, phase1_completed_at, phase2_completed_at, funded_at, signup_ip, payment_fingerprint, betting_profile, capital, phase_started_at, phase_baseline, breach_reason, flags")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -296,7 +301,7 @@ serve(async (req) => {
         qualifying_tickets: serverQualifying,
         // důvod uzavření se po prvním zápisu nepřepisuje (serverová kontrola limitů ho nastaví sama)
         breach_reason: nextState === "breached" ? (account.state === "breached" ? (account.breach_reason ?? breachReason) : breachReason) : null,
-        flags,
+        flags: [...new Set([...(Array.isArray(account.flags) ? account.flags : []).filter((f: string) => !CLIENT_FLAGS.has(f)), ...clientFlags])],
         tickets_total: serverTicketsTotal,
         tickets_won: serverTicketsWon,
         synced_at: now,
@@ -315,7 +320,7 @@ serve(async (req) => {
         ...(account.state !== "pending_approval" && phaseStartedAt && !account.phase_started_at ? { phase_started_at: phaseStartedAt } : {}),
         ...(account.state !== "pending_approval" && dayStartDate ? { day_start_date: dayStartDate } : {}),
         ...(account.state !== "pending_approval" && dayStartBalance != null ? { day_start_balance: dayStartBalance } : {}),
-        ...(lastPayoutAt ? { last_payout_at: lastPayoutAt } : {}),
+        // last_payout_at se od klienta nepřebírá (audit S14) — odměny eviduje tabulka payouts
         ...phaseStamps,
         ...lastTicketStamp,
         ...(bettingProfile ? { betting_profile: bettingProfile } : {}),

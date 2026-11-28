@@ -249,6 +249,8 @@ serve(async (req) => {
         .from("payouts")
         .update({ status: finalStatus, whop_transfer_id: transfer.id ?? null })
         .eq("id", payout.id);
+      // datum poslední odměny eviduje server (klient ho od auditu S14 nesmí přepsat)
+      await supabase.from("challenge_accounts").update({ last_payout_at: new Date().toISOString() }).eq("id", account.id);
 
       return jsonResponse({ status: finalStatus, transferId: transfer.id ?? null });
     } catch (transferErr) {

@@ -17,10 +17,17 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { whopFetch } from "../_shared/whop.ts";
+import { isAdminRequest } from "../_shared/admin.ts";
 
 serve(async (req) => {
   const cors = handleCors(req);
   if (cors) return cors;
+  // jen admin nebo cron s hlavičkou x-cron-secret (dřív kdokoli — audit S8)
+  const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
+  const cronOk = cronSecret !== "" && req.headers.get("x-cron-secret") === cronSecret;
+  if (!cronOk && !(await isAdminRequest(req))) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
 
   try {
     const companyId = Deno.env.get("WHOP_COMPANY_ID");
