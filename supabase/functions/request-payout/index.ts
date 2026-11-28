@@ -54,7 +54,7 @@ serve(async (req) => {
     // challenge účet přihlášeného hráče (nejnovější)
     const { data: account } = await supabase
       .from("challenge_accounts")
-      .select("id, state, capital, flags, funded_at, phase_started_at")
+      .select("id, state, capital, flags, funded_at, phase_started_at, last_payout_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -88,7 +88,8 @@ serve(async (req) => {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const cooldownFrom = lastPayout?.created_at ?? account.funded_at;
+    // odstup se počítá od skutečného vyplacení (last_payout_at), u starších výplat od žádosti (audit N7)
+    const cooldownFrom = account.last_payout_at ?? lastPayout?.created_at ?? account.funded_at;
     if (cooldownFrom) {
       const nextEligible = new Date(new Date(cooldownFrom).getTime() + COOLDOWN_DAYS * 86400000);
       if (nextEligible.getTime() > Date.now()) {

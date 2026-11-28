@@ -2024,7 +2024,12 @@ async function refreshSlipFromApi(items) {
   }
 }
 
+// čtvrtinová asijská linka (x.25 / x.75): vyhodnocení po polovinách neumíme → nenabízí se (audit N9)
+function quarterLine(row) {
+  return row && row.hdp != null && Math.abs((Number(row.hdp) * 4) % 2) === 1;
+}
 function marketRowButtons(m, marketName, row, ri) {
+  if (quarterLine(row)) return "";
   const caption = row.label || (row.hdp !== undefined ? ftf("dashjs.bet.line", { hdp: row.hdp }) : "");
   const btns = PICK_FIELDS
     .filter((f) => row[f] !== undefined && row[f] !== null)
@@ -2364,7 +2369,7 @@ function listMarketPick(m, def) {
     let best = -1, bestGap = Infinity;
     mk.odds.forEach((row, ri) => {
       if (!def.fields.every((f) => row[f] != null && !Number.isNaN(parseFloat(row[f])))) return;
-      if (def.line && row.hdp == null) return;
+      if (def.line && (row.hdp == null || quarterLine(row))) return;
       // bez linky = první platný řádek; s linkou = nejmenší rozdíl kurzů (hlavní linka)
       const gap = def.line ? Math.abs(parseFloat(row[def.fields[0]]) - parseFloat(row[def.fields[1]])) : 0;
       if (gap < bestGap) { bestGap = gap; best = ri; }

@@ -25,26 +25,27 @@ Archived React/Supabase (Lovable) version: repo `matejc-beep/betflow-react-archi
 
 ## Packages
 
-USD, monthly renewal plans (30-day account per month):
+One-time fee (no subscription). USD price; the Czech site charges CZK (`priceCzk`). Source of truth:
+`js/packages.js` (mirrored in `supabase/functions/_shared/packages.ts`).
 
-| Key | Name | Cap | Price |
-|---|---|---|---|
-| starter | Starter | $400 | $20/mo |
-| standard | Standard | $1,000 | $35/mo |
-| advanced | Advanced | $2,000 | $65/mo (top) |
-| pro | Pro | $4,000 | $125/mo |
-| elite | Elite | $8,000 | $200/mo |
+| Key | Name | Simulated capital | Price | Price CZK |
+|---|---|---|---|---|
+| starter | Starter | $2,000 | $70 | 1 400 Kč |
+| standard | Standard | $10,000 | $199 | 4 200 Kč |
+| advanced | Advanced | $25,000 | $400 | 8 500 Kč (top) |
+| pro | Pro | $50,000 | $700 | 14 200 Kč |
+| elite | Elite | $100,000 | $1,250 | 28 400 Kč |
 
-Plus `activation` ($80 one-time fee for funded accounts, env `WHOP_PLAN_ACTIVATION`).
+Plus `activation` ($80 one-time fee for Partner/funded accounts, env `WHOP_PLAN_ACTIVATION`).
+Promo code NEWFUNDLY −30 %; reset after a breach = 40 % of the price.
 
-Derived challenge params (see `packageMeta()` in js/packages.js):
-- Phase 1 target = +10 % of cap, Phase 2 = +5 %, 30 days per phase
-- Max. total loss = −10 % of cap, STATIC (fixed floor, no trailing)
-- Max stake per ticket = 1.5 % of cap
-- Profit split = 80 %
-- Qualifying tickets = 5 winning tickets with net profit ≥ 0.5 % of cap per phase / payout
-- Payout conditions: +5 % profit buffer, 5 qualifying tickets, max $4,000 per payout
-- Bookmaker feed: Betano (odds-api.io); forbidden strategies (arbitrage / value) flag tickets
+Rules (see `packageMeta()` in js/packages.js; enforced server-side since the 2026-11-28 audit):
+- Phase 1 target = +10 % of capital, Phase 2 = +5 %, 30 days per phase
+- Max. total loss −10 %: static in Phases 1–2, trailing from the high-water mark on the Partner account
+- Max. daily loss −4 % (UTC day); max. entry per tip 1.5 % of capital; odds 1.00–8.00
+- Qualifying tips = 5 successful tips with net profit ≥ 0.5 % of capital per phase / per reward
+- Partner rewards: 80 % of Partner-phase profit, one-time +5 % buffer, max $4,000 per request, 14 days between rewards
+- Bookmaker feed: odds-api.io (Bet365 + iFortuna CZ, max 2 on the current plan)
 - Admin access: Supabase Auth + `admin_users` table (migration 006), functions accept admin JWT or x-admin-key
 
 ## Completed work (as of final review)

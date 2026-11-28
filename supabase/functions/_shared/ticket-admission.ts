@@ -228,6 +228,9 @@ export function evaluateSelection(
   // trh musí jít vyhodnotit u SKUTEČNÉHO sportu zápasu, ne u sportu, který poslal klient (audit K3)
   if (!info.sport || !isGradeableMarket(info.sport, sel.marketName)) return VOID.noMarket;
 
+  // čtvrtinová linka (x.25 / x.75) — půl výhra / půl prohra neumíme vyhodnotit (audit N9)
+  if (sel.hdp != null && Math.abs((Number(sel.hdp) * 4) % 2) === 1) return VOID.noMarket;
+
   const cur = currentOdds(sel, info, bookmakers);
   // trh nebo linka, kterou bookmaker nenabízí → kurz nejde ověřit → storno (audit K2)
   if (!cur.marketFound || !cur.rowFound || cur.best === null) return VOID.noMarket;
