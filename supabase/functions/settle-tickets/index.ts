@@ -54,7 +54,7 @@ const STALE_AFTER_MS = 30 * 3600 * 1000;
 async function fetchEvent(id: string, apiKey: string): Promise<EventResult> {
   if (isCustomEventId(id)) return await customEventResult(id); // vlastní zápas z custom_events
   try {
-    const res = await fetch(`${API_BASE}/events/${id}?apiKey=${apiKey}`);
+    const res = await fetch(`${API_BASE}/events/${encodeURIComponent(id)}?apiKey=${apiKey}`);
     if (res.status === 404) return { found: false };
     if (!res.ok) throw new Error(`HTTP ${res.status}`); // transientní chyba, zkusí se příště znovu
     // deno-lint-ignore no-explicit-any

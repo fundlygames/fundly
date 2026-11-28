@@ -36,12 +36,16 @@ const THREE_WAY_MARKETS = new Set(["3-Way Result"]);
 //   stolní tenis: skóre = sety, Totals = počet BODŮ (71,5–77,5) → ML + Spread (±1,5 setu)
 //   šipky: skóre sety nebo legy podle formátu, Spread v legech → jen ML
 //   wrestling (vlastní zápasy Fundly): jen ML
+//   tenis, volejbal, badminton, squash: skóre = sety, linie Spread/Totals v gemech/bodech → jen ML
 // MUSÍ zůstat stejné jako SPORT_MARKETS v js/dashboard.js a js/portfolio.js.
 export const SPORT_MARKETS: Record<string, string[]> = {
   "mixed-martial-arts": ["ML"], mma: ["ML"],
   "table-tennis": ["ML", "Spread"],
   darts: ["ML"],
   wrestling: ["ML"],
+  // tenis / volejbal / badminton / squash: skóre zdroje = SETY, linie Spread/Totals = gemy / body
+  // (ověřeno na datech 28. 11. 2026, audit N1) → jen vítěz zápasu
+  tennis: ["ML"], volleyball: ["ML"], "beach-volleyball": ["ML"], badminton: ["ML"], squash: ["ML"],
 };
 export function isGradeableMarket(sport: string | null | undefined, market: string | null | undefined): boolean {
   const allowed = SPORT_MARKETS[String(sport ?? "")];

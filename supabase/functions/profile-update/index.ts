@@ -47,7 +47,11 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const patch: Record<string, unknown> = {};
     if (body.nickname !== undefined) {
-      const nick = String(body.nickname ?? "").trim().slice(0, 24);
+      const nick = String(body.nickname ?? "").trim().replace(/\s+/g, " ").slice(0, 24);
+      // jen písmena (vč. diakritiky), číslice, mezera a _ . - — prezývka se ukazuje ostatním hráčům v rebríčku
+      if (nick && !/^[\p{L}\p{N} _.-]+$/u.test(nick)) {
+        return jsonResponse({ error: "Nickname can only contain letters, numbers, spaces and _ . -" }, 400);
+      }
       if (nick && containsBlockedWord(nick)) {
         return jsonResponse({ error: "That nickname isn't allowed — please choose another." }, 400);
       }

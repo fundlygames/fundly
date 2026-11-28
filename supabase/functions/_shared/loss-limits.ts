@@ -7,8 +7,10 @@
 // otevřené (nevyřízené) vklady se NEpočítají jako ztráta (jsou přičtené zpět), takže server
 // zavře účet jen při skutečně prohraných/vyřízených tiketech.
 //
-// Čistá logika bez závislostí (testovatelná mimo Deno). Funded účty se tu nehlídají —
-// mají výběry, které se v tiketech neprojeví, a trailing limit závisí na hwm.
+// Čistá logika bez závislostí (testovatelná mimo Deno). Od auditu 28. 11. 2026 (V5) se hlídají
+// i Partner (funded) účty: trailing −10 % kapitálu od nejvyššího zůstatku Partner fáze (hwm
+// z vyřízených tiketů v časovém pořadí) a denní −4 %. Odměny zůstatek nesnižují (stejně jako
+// u klienta), takže se do výpočtu nepromítají.
 
 export const MAX_LOSS_PCT = 0.10;
 export const DAILY_LOSS_PCT = 0.04;
@@ -67,12 +69,44 @@ export function dailyNet(tickets: LossTicket[], nowMs: number): number {
   return net;
 }
 
+// Partner fáze: zůstatek a nejvyšší zůstatek (hwm) z vyřízených tiketů od začátku fáze,
+// pohyby seřazené v čase (vklad v okamžiku zadání, výplata v okamžiku vyřízení).
+export function fundedTrailing(acc: LossAccount, tickets: LossTicket[]): { balance: number; hwm: number } {
+  const cap = Number(acc.capital);
+  const baselineRaw = Number(acc.phase_baseline);
+  const start = acc.phase_started_at ? new Date(acc.phase_started_at).getTime() : 0;
+  let bal = Number.isFinite(baselineRaw) && baselineRaw > 0 ? baselineRaw : cap;
+  let hwm = bal;
+  const ev: { at: number; d: number }[] = [];
+  for (const t of tickets) {
+    const placed = new Date(t.placed_at).getTime();
+    if (placed < start || t.status === "pending") continue;
+    ev.push({ at: placed, d: -(Number(t.stake) || 0) });
+    if (pays(t)) {
+      const settled = t.settled_at ? new Date(t.settled_at).getTime() : NaN;
+      ev.push({ at: Number.isFinite(settled) && settled > placed ? settled : placed, d: Number(t.payout) || 0 });
+    }
+  }
+  ev.sort((a, b) => a.at - b.at || b.d - a.d);
+  for (const e of ev) { bal += e.d; if (bal > hwm) hwm = bal; }
+  return { balance: bal, hwm };
+}
+
 // Důvod porušení limitu (stejné texty jako klient), nebo null.
 export function lossLimitBreach(acc: LossAccount, tickets: LossTicket[], nowMs: number): string | null {
-  if (acc.state !== "active" && acc.state !== "pending_approval") return null;
-  if (acc.phase !== 1 && acc.phase !== 2) return null;
   const cap = Number(acc.capital);
   if (!Number.isFinite(cap) || cap <= 0) return null;
+
+  if (acc.state === "funded") {
+    const { balance, hwm } = fundedTrailing(acc, tickets);
+    if (balance <= hwm - cap * MAX_LOSS_PCT) return "Max. loss exceeded (trailing -10 %)";
+    const lossF = -dailyNet(tickets.filter((t) => !acc.phase_started_at || new Date(t.placed_at) >= new Date(acc.phase_started_at)), nowMs);
+    if (lossF > cap * DAILY_LOSS_PCT + TOLERANCE) return "Max. daily loss exceeded (-4 %)";
+    return null;
+  }
+
+  if (acc.state !== "active" && acc.state !== "pending_approval") return null;
+  if (acc.phase !== 1 && acc.phase !== 2) return null;
 
   const floor = cap * (1 - MAX_LOSS_PCT);
   if (settledPhaseBalance(acc, tickets) <= floor) {

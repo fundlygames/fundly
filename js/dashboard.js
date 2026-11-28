@@ -22,11 +22,17 @@ const SERVER_MSG_KEYS = {
   "One of the odds was outside the allowed range (1.00–8.00).": "oddsRange",
   "A single ticket can't account for more than 40 % of the phase profit target.": "profitLimit",
   "You already had a pending bet on one of these matches.": "duplicateEvent",
+  "You already had a pending tip on one of these matches.": "duplicateEvent",
   "The match had already finished when the ticket was received.": "finished",
   "The match was no longer available for betting.": "unavailable",
+  "The match was no longer available for tips.": "unavailable",
   "That market was no longer available when the ticket was received.": "noMarket",
   "The odds had changed by the time the ticket was received.": "oddsChanged",
   "The match had already started and could not be confirmed as live.": "notLive",
+  "We couldn't verify the match right now, so your entry was returned. Please try again in a moment.": "unverifiable",
+  "The match reference on the ticket was invalid.": "badEvent",
+  "The entry was larger than your available balance.": "balance",
+  "If all your open tips lost, this entry would take you past the maximum loss limit.": "exposure",
   "Please sign in to make a withdrawal.": "signInWd",
   "Choose a payout method.": "chooseMethod",
   "You have no challenge account.": "noAccount",
@@ -34,6 +40,9 @@ const SERVER_MSG_KEYS = {
   "Pay the activation fee first.": "activationFirst",
   "You already have a pending withdrawal request.": "pendingWd",
   "There is no profit share available to withdraw yet.": "noShare",
+  "There is no performance reward available to request yet.": "noShare",
+  "You need to reach the +5 % profit buffer on your Partner account first.": "needBuffer",
+  "You need 5 qualifying tips since your last reward request.": "needQualifying",
   "The request could not be submitted.": "wdFailed",
   "Please sign in first.": "signIn",
   "Please sign in.": "signInShort",
@@ -762,7 +771,8 @@ async function refreshAfterSettlement() {
   if (typeof scheduleAccountSync === "function") scheduleAccountSync();
 }
 refreshAfterSettlement();
-setInterval(refreshAfterSettlement, 5 * 60 * 1000);
+// časovače neběží ve skryté kartě (baterie, data — audit S13); po návratu se jednou doženou
+setInterval(() => { if (!document.hidden) refreshAfterSettlement(); }, 5 * 60 * 1000);
 
 // ---------- server sync stavu účtu (jen přihlášený uživatel, fire-and-forget) ----------
 // Snapshot je stavěn ze stejných helperů jako UI (drawdownInfo, kvalifikační
@@ -1448,7 +1458,12 @@ async function pollRemoteAccountSync() {
     showToast("win", ft("dashjs.toast.synced"), ft("dashjs.toast.syncedBody"));
   } catch (e) { /* best-effort, zkusí se to zas při dalším pollu */ }
 }
-setInterval(pollRemoteAccountSync, 20000);
+setInterval(() => { if (!document.hidden) pollRemoteAccountSync(); }, 20000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  pollRemoteAccountSync();
+  refreshAfterSettlement();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") pollRemoteAccountSync();
 });
@@ -1768,7 +1783,7 @@ const MAIN_MARKETS = ["ML", "3-Way Result"];
 // Trhy podle sportu: u MMA, stolního tenisu, šipek a wrestlingu hlásí zdroj výsledků skóre v jiné
 // jednotce než linie trhu (např. stolní tenis: sety vs. počet bodů) — nabízíme jen trhy, které jdou
 // spravedlivě vyhodnotit. Shodně se supabase/functions/_shared/settle.ts SPORT_MARKETS.
-const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"] };
+const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"], tennis: ["ML"], volleyball: ["ML"], "beach-volleyball": ["ML"], badminton: ["ML"], squash: ["ML"] };
 function gradeableMarket(sport, name) {
   if (!GRADEABLE_MARKETS.has(name)) return false;
   const allowed = SPORT_MARKETS[sport];
@@ -2009,7 +2024,12 @@ async function refreshSlipFromApi(items) {
   }
 }
 
+// čtvrtinová asijská linka (x.25 / x.75): vyhodnocení po polovinách neumíme → nenabízí se (audit N9)
+function quarterLine(row) {
+  return row && row.hdp != null && Math.abs((Number(row.hdp) * 4) % 2) === 1;
+}
 function marketRowButtons(m, marketName, row, ri) {
+  if (quarterLine(row)) return "";
   const caption = row.label || (row.hdp !== undefined ? ftf("dashjs.bet.line", { hdp: row.hdp }) : "");
   const btns = PICK_FIELDS
     .filter((f) => row[f] !== undefined && row[f] !== null)
@@ -2290,8 +2310,8 @@ function renderMatchDetail(m) {
       </button>
     </div>
     <div class="detail-head">
-      <div class="m-league">${leagueName(m.league)}</div>
-      <div class="detail-teams">${teamName(m.home)} <span>vs</span> ${teamName(m.away)}</div>
+      <div class="m-league">${esc(leagueName(m.league))}</div>
+      <div class="detail-teams">${esc(teamName(m.home))} <span>vs</span> ${esc(teamName(m.away))}</div>
       ${window.FundlyLeagues && FundlyLeagues.venue(m.league) ? `<div class="m-venue"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2"/></svg> ${esc(FundlyLeagues.venue(m.league))}</div>` : ""}
       <div class="m-time">${m.live ? `<span class="live">● LIVE${liveScore(m)}</span>${liveClock(m) ? ` · ${liveClock(m)}` : ""} · ` : ""}${m.live ? "" : `${fmtTime(m.date)} · `}${ftp("dashjs.bet.markets", m.markets.length)}</div>
     </div>
@@ -2349,7 +2369,7 @@ function listMarketPick(m, def) {
     let best = -1, bestGap = Infinity;
     mk.odds.forEach((row, ri) => {
       if (!def.fields.every((f) => row[f] != null && !Number.isNaN(parseFloat(row[f])))) return;
-      if (def.line && row.hdp == null) return;
+      if (def.line && (row.hdp == null || quarterLine(row))) return;
       // bez linky = první platný řádek; s linkou = nejmenší rozdíl kurzů (hlavní linka)
       const gap = def.line ? Math.abs(parseFloat(row[def.fields[0]]) - parseFloat(row[def.fields[1]])) : 0;
       if (gap < bestGap) { bestGap = gap; best = ri; }
@@ -2425,8 +2445,8 @@ function matchRowHtml(m) {
     <div class="match-head" role="button" tabindex="0" aria-label="${ftf("dashjs.bet.openDetail", { home: m.home, away: m.away })}">
       ${ow ? ow.starHtml(m) : ""}
       <div class="m-info">
-        <div class="m-league">${leagueName(m.league)}</div>
-        <div class="m-teams">${teamName(m.home)} – ${teamName(m.away)}</div>
+        <div class="m-league">${esc(leagueName(m.league))}</div>
+        <div class="m-teams">${esc(teamName(m.home))} – ${esc(teamName(m.away))}</div>
         <div class="m-time">${m.live ? `<span class="live">● LIVE${liveScore(m)}</span>${liveClock(m) ? ` · ${liveClock(m)}` : ""}` : fmtTime(m.date)}${extra > 0 ? ` · ${ftp("dashjs.bet.moreMarkets", extra)}` : ""}</div>
       </div>
       <div class="m-odds">
@@ -2562,8 +2582,8 @@ function renderSlip() {
     ${slip.map((s) => `
       <div class="slip-item">
         <span class="si-info">
-          <span class="si-match">${s.match}</span><br />
-          <span class="si-pick">${ftf("dashjs.slip.pick", { pick: s.pick })}</span>
+          <span class="si-match">${esc(s.match)}</span><br />
+          <span class="si-pick">${esc(ftf("dashjs.slip.pick", { pick: s.pick }))}</span>
         </span>
         <span class="si-odds">${s.odds.toFixed(2)}</span>
         <button class="si-x" data-remove="${s.id}" aria-label="${ft("dashjs.slip.remove")}">
@@ -2867,7 +2887,7 @@ async function autoRefreshLiveMatches() {
 }
 // 30 s: nové/skončené zápasy, skóre a čas. Samotné KURZY se v živém režimu aktualizují
 // každé ~2 s z WebSocket relé (pollLiveOdds níže).
-setInterval(autoRefreshLiveMatches, 30 * 1000);
+setInterval(() => { if (!document.hidden) autoRefreshLiveMatches(); }, 30 * 1000);
 
 // ---------- živé kurzy v reálném čase (WebSocket relé odds-stream → tabulka live_odds) ----------
 // odds-api posílá změnu kurzu ~1 s po bookmakerovi; relé ji zapíše do DB a tady se každé
@@ -2990,8 +3010,8 @@ function renderLb() {
   el.innerHTML = rows.map((r, i) => `
     <div class="lb-row ${r.isMe ? "me" : ""}">
       <span class="lb-rank">${i + 1}</span>
-      <span class="pay2-av">${r.name.split(" ").map((w) => w[0]).join("").replace(".", "").slice(0, 2).toUpperCase()}</span>
-      <span class="lb-name">${r.name}${r.isMe ? ft("dashjs.lb.you") : ""}<small>${packageByKey(r.packageKey || "").name}</small></span>
+      <span class="pay2-av">${esc(String(r.name || "").split(" ").map((w) => w[0] || "").join("").replace(".", "").slice(0, 2).toUpperCase())}</span>
+      <span class="lb-name">${esc(r.name)}${r.isMe ? ft("dashjs.lb.you") : ""}<small>${packageByKey(r.packageKey || "").name}</small></span>
       <span class="lb-val">${val(r)}</span>
     </div>`).join("");
 }
@@ -3657,7 +3677,7 @@ function ticketDetailHtml(t) {
   return `
     <div class="tk-sels">
       ${t.selections.map((s) => `
-        <div class="tk-sel"><span>${s.homeTeam && s.awayTeam ? `${s.homeTeam} – ${s.awayTeam}` : (s.league || ft("dashjs.common.match"))} · ${s.pickLabel || s.field}<br><small style="color:var(--text-muted)">${fmtTime(s.startTime)}</small></span><span class="n">${s.oddValue.toFixed(2)}</span></div>`).join("")}
+        <div class="tk-sel"><span>${esc(s.homeTeam && s.awayTeam ? `${teamName(s.homeTeam)} – ${teamName(s.awayTeam)}` : (s.league || ft("dashjs.common.match")))} · ${esc(s.pickLabel || s.field)}<br><small style="color:var(--text-muted)">${fmtTime(s.startTime)}</small></span><span class="n">${s.oddValue.toFixed(2)}</span></div>`).join("")}
     </div>
     <div class="tk-meta">
       <span>${ft("dashjs.common.entrySize")} <b>${usd(t.stake)}</b></span>

@@ -5,8 +5,10 @@
 //
 // Neprošlý tiket se NEzahodí, ale stornuje (status push = vrácený vklad + void_reason),
 // takže poctivý hráč o peníze nepřijde. Čisté funkce bez Deno API — dají se testovat
-// i v prohlížeči. Při výpadku odds-api kontrola "propustí" (fail-open), aby výpadek
-// zdroje kurzů neblokoval hráče.
+// i v prohlížeči. Od 28. 11. 2026 (audit K1–K3) kontrola NEPROPUSTÍ nic, co server
+// neověří (fail-closed): neznámý zápas, výpadek odds-api, trh nebo linka, kterou bookmaker
+// nenabízí — tiket se stornuje (vklad zpět). Sport výběru určuje server podle odds-api,
+// ID zápasu musí mít platný tvar.
 
 import { CUSTOM_BOOKMAKER, isCustomEventId, loadCustomEvents } from "./custom-events.ts";
 import { isGradeableMarket } from "./settle.ts";
@@ -49,13 +51,32 @@ export const VOID = {
   stake: "The entry was above the maximum entry size for your package.",
   oddsRange: "One of the odds was outside the allowed range (1.00–8.00).",
   profitLimit: "A single ticket can't account for more than 40 % of the phase profit target.",
-  duplicateEvent: "You already had a pending bet on one of these matches.",
+  duplicateEvent: "You already had a pending tip on one of these matches.",
   finished: "The match had already finished when the ticket was received.",
-  unavailable: "The match was no longer available for betting.",
+  unavailable: "The match was no longer available for tips.",
   noMarket: "That market was no longer available when the ticket was received.",
   oddsChanged: "The odds had changed by the time the ticket was received.",
   notLive: "The match had already started and could not be confirmed as live.",
+  unverifiable: "We couldn't verify the match right now, so your entry was returned. Please try again in a moment.",
+  balance: "The entry was larger than your available balance.",
+  exposure: "If all your open tips lost, this entry would take you past the maximum loss limit.",
+  badEvent: "The match reference on the ticket was invalid.",
 } as const;
+
+// Platné ID zápasu: číslo z odds-api, nebo vlastní zápas "fx-…" (malá písmena, číslice, pomlčky).
+// Cokoli jiného (např. "./12345", které by se při vyhodnocení „přeložilo“ na jiný zápas) = storno.
+const EVENT_ID_RE = /^(?:\d{1,15}|fx-[a-z0-9-]{1,72})$/;
+export function isValidEventId(id: unknown): boolean {
+  return EVENT_ID_RE.test(String(id ?? ""));
+}
+// slug sportu z odds-api → slug, který používá zbytek systému (SPORT_MARKETS, klient)
+const SPORT_ALIAS: Record<string, string> = { mma: "mixed-martial-arts" };
+// deno-lint-ignore no-explicit-any
+export function sportSlugOf(ev: any): string | null {
+  const s = ev && ev.sport;
+  const slug = typeof s === "string" ? s : s && typeof s.slug === "string" ? s.slug : null;
+  return slug ? (SPORT_ALIAS[slug] ?? slug) : null;
+}
 
 // ---------- statické kontroly (bez odds-api) ----------
 export function staticAdmission(
@@ -81,6 +102,7 @@ export function staticAdmission(
   const seen = new Set<string>();
   for (const s of d.selections) {
     const id = String(s.eventId);
+    if (!isValidEventId(id)) return { reason: VOID.badEvent, combinedOdds };
     if (seen.has(id) || pendingEventIds.has(id)) return { reason: VOID.duplicateEvent, combinedOdds };
     seen.add(id);
   }
@@ -95,6 +117,7 @@ export interface EventInfo {
   // deno-lint-ignore no-explicit-any
   bookmakers: Record<string, any[]> | null;
   hasOdds: boolean;          // vrátil se z /odds/multi (tj. aspoň jeden povolený bookmaker kurzy nabízí)
+  sport: string | null;      // slug sportu podle odds-api / custom_events — výběr ho NEurčuje klient
 }
 
 const FINISHED = new Set(["settled", "finished", "ended", "completed"]);
@@ -117,14 +140,15 @@ export async function fetchEventInfo(
       for (const id of customIds) {
         const ev = found.get(id);
         out.set(id, ev
-          ? { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: ev.bookmakers ?? null, hasOdds: !!(ev.bookmakers && ev.bookmakers[CUSTOM_BOOKMAKER]?.length) }
-          : { status: "cancelled", date: null, bookmakers: null, hasOdds: false }); // skrytý / smazaný zápas
+          ? { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: ev.bookmakers ?? null, hasOdds: !!(ev.bookmakers && ev.bookmakers[CUSTOM_BOOKMAKER]?.length), sport: sportSlugOf(ev) }
+          : { status: "cancelled", date: null, bookmakers: null, hasOdds: false, sport: null }); // skrytý / smazaný zápas
       }
     } catch (_) {
-      customIds.forEach((id) => out.set(id, null)); // výpadek DB → fail-open jako u odds-api
+      customIds.forEach((id) => out.set(id, null)); // výpadek DB → neověřitelné → storno
     }
   }
-  const ids = allIds.filter((id) => !isCustomEventId(id));
+  // neplatné ID se odds-api vůbec neposílá (staticAdmission takový tiket stornuje)
+  const ids = allIds.filter((id) => !isCustomEventId(id) && isValidEventId(id));
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += 10) chunks.push(ids.slice(i, i + 10));
 
@@ -135,10 +159,10 @@ export async function fetchEventInfo(
       if (!res.ok) { chunk.forEach((id) => out.set(id, null)); return; }
       const list = await res.json();
       for (const ev of Array.isArray(list) ? list : []) {
-        out.set(String(ev.id), { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: ev.bookmakers ?? null, hasOdds: true });
+        out.set(String(ev.id), { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: ev.bookmakers ?? null, hasOdds: true, sport: sportSlugOf(ev) });
       }
     } catch (_) {
-      chunk.forEach((id) => out.set(id, null)); // neznámé → fail-open
+      chunk.forEach((id) => out.set(id, null)); // neznámé → storno (unverifiable)
     }
   }));
 
@@ -150,7 +174,7 @@ export async function fetchEventInfo(
       if (res.status === 404) { out.set(id, null); return; } // už smazaný (starší než ~48 h) → neověřitelné
       if (!res.ok) { out.set(id, null); return; }
       const ev = await res.json();
-      out.set(id, { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: null, hasOdds: false });
+      out.set(id, { status: String(ev.status ?? ""), date: ev.date ?? null, bookmakers: null, hasOdds: false, sport: sportSlugOf(ev) });
     } catch (_) {
       out.set(id, null);
     }
@@ -187,23 +211,29 @@ export function evaluateSelection(
   bookmakers: string[],
   nowMs: number,
 ): string | null {
-  if (!info) return null; // neznámé (výpadek API / smazaný zápas) → fail-open
+  if (!isValidEventId(sel.eventId)) return VOID.badEvent;
+  // neznámé (výpadek API / smazaný či vymyšlený zápas) → storno: bez ověření nic neprojde (audit K1)
+  if (!info) return VOID.unverifiable;
   const status = info.status.toLowerCase();
   if (FINISHED.has(status)) return VOID.finished;
   if (UNAVAILABLE.has(status)) return VOID.unavailable;
 
   const dateMs = info.date ? new Date(info.date).getTime() : NaN;
-  if (!info.hasOdds) {
-    // zápas existuje, ale povolení bookmakeři k němu kurzy už nenabízejí (typicky trh stažený po rozhodnutí)
-    return (status === "live" || (Number.isFinite(dateMs) && dateMs <= nowMs)) ? VOID.noMarket : null;
-  }
+  if (!Number.isFinite(dateMs)) return VOID.unverifiable; // čas začátku musí potvrdit server
+  // zápas existuje, ale povolení bookmakeři k němu kurzy nenabízejí → kurz nejde ověřit (audit K2)
+  if (!info.hasOdds) return VOID.noMarket;
   const isLive = status === "live";
-  if (!isLive && Number.isFinite(dateMs) && dateMs <= nowMs) return VOID.notLive; // "pending", ale začátek už byl
+  if (!isLive && dateMs <= nowMs) return VOID.notLive; // "pending", ale začátek už byl
+
+  // trh musí jít vyhodnotit u SKUTEČNÉHO sportu zápasu, ne u sportu, který poslal klient (audit K3)
+  if (!info.sport || !isGradeableMarket(info.sport, sel.marketName)) return VOID.noMarket;
+
+  // čtvrtinová linka (x.25 / x.75) — půl výhra / půl prohra neumíme vyhodnotit (audit N9)
+  if (sel.hdp != null && Math.abs((Number(sel.hdp) * 4) % 2) === 1) return VOID.noMarket;
 
   const cur = currentOdds(sel, info, bookmakers);
-  if (!cur.marketFound) return isLive ? VOID.noMarket : null;
-  // linka (hdp), kterou hráč vsadil, už se nenabízí; bez hdp řádek spolehlivě nespárujeme → nezamítat
-  if (!cur.rowFound) return (isLive && sel.hdp != null) ? VOID.noMarket : null;
+  // trh nebo linka, kterou bookmaker nenabízí → kurz nejde ověřit → storno (audit K2)
+  if (!cur.marketFound || !cur.rowFound || cur.best === null) return VOID.noMarket;
   const claimed = Number(sel.oddValue);
   if (cur.best !== null && Number.isFinite(claimed)) {
     const tol = isLive ? LIVE_ODDS_TOLERANCE : PREMATCH_ODDS_TOLERANCE;

@@ -183,7 +183,7 @@ async function insertPayment(supabase: any, data: any, status: string) {
     }
   }
 
-  await supabase.from("payments").insert({
+  const { error: payInsertError } = await supabase.from("payments").insert({
     whop_payment_id: data.id,
     email,
     package_key: metadata.package_key ?? null,
@@ -196,7 +196,59 @@ async function insertPayment(supabase: any, data: any, status: string) {
     payment_fingerprint: extractPaymentFingerprint(data),
     whop_metadata: data, // kompletní payload (whop-payout z něj čte user.id)
   });
+  if (payInsertError) {
+    // souběžné doručení stejné platby (unique whop_payment_id) = duplicita, ne chyba
+    if ((payInsertError as { code?: string }).code === "23505") return false;
+    throw payInsertError;
+  }
   return true;
+}
+
+// Refundace / chargeback (audit V2): platba se označí, účet z ní se zavře a jeho čekající
+// žádosti o odměnu se zamítnou. U aktivačního poplatku se jen odebere flag activation_paid.
+// deno-lint-ignore no-explicit-any
+async function handleRefund(supabase: any, paymentId: string, kind: "refunded" | "disputed") {
+  const { data: pay } = await supabase
+    .from("payments")
+    .update({ status: kind })
+    .eq("whop_payment_id", paymentId)
+    .select("email, package_key, created_at")
+    .maybeSingle();
+  if (!pay) { console.error("refund: platba nenalezena", paymentId); return; }
+
+  if (pay.package_key === "activation") {
+    const { data: acc } = await supabase
+      .from("challenge_accounts").select("id, flags")
+      .eq("email", String(pay.email)).eq("state", "funded")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (acc) {
+      const flags = (Array.isArray(acc.flags) ? acc.flags : []).filter((f: string) => f !== "activation_paid");
+      await supabase.from("challenge_accounts").update({ flags }).eq("id", acc.id);
+      await supabase.from("payouts").update({ status: "rejected" }).eq("account_id", acc.id).eq("status", "pending");
+    }
+    return;
+  }
+
+  // účet z téhle platby: přímo podle whop_payment_id (od migrace 047), u starších účtů podle
+  // e-mailu + balíčku + času založení (účet vzniká pár sekund po platbě)
+  let { data: acc } = await supabase
+    .from("challenge_accounts").select("id, flags, state").eq("whop_payment_id", paymentId).maybeSingle();
+  if (!acc && pay.email && pay.created_at) {
+    const from = new Date(new Date(pay.created_at).getTime() - 5 * 60_000).toISOString();
+    const to = new Date(new Date(pay.created_at).getTime() + 2 * 3600_000).toISOString();
+    ({ data: acc } = await supabase
+      .from("challenge_accounts").select("id, flags, state")
+      .eq("email", String(pay.email)).eq("package_key", String(pay.package_key ?? ""))
+      .is("whop_payment_id", null).gte("created_at", from).lte("created_at", to)
+      .order("created_at", { ascending: true }).limit(1).maybeSingle());
+  }
+  if (!acc) { console.error("refund: účet k platbě nenalezen", paymentId, pay.email); return; }
+  const flags = Array.isArray(acc.flags) ? acc.flags : [];
+  if (!flags.includes(kind)) flags.push(kind);
+  await supabase.from("challenge_accounts")
+    .update({ state: "cancelled", pending_phase: null, flags })
+    .eq("id", acc.id);
+  await supabase.from("payouts").update({ status: "rejected" }).eq("account_id", acc.id).eq("status", "pending");
 }
 
 serve(async (req) => {
@@ -224,7 +276,19 @@ serve(async (req) => {
     switch (event.type) {
       case "payment.succeeded": {
         const inserted = await insertPayment(supabase, data, "succeeded");
-        if (!inserted) break; // duplicitní doručení
+        if (!inserted) {
+          // Duplicitní doručení. Když předchozí pokus spadl po zápisu platby a účet nevznikl,
+          // Whop webhook zopakuje — pak účet dozaložíme (audit S1). Platby starší než den
+          // (před migrací 047 účty whop_payment_id neměly) už nezakládáme znovu.
+          if (String(data.metadata?.package_key ?? "") === "activation") break;
+          const { data: accForPay } = await supabase
+            .from("challenge_accounts").select("id").eq("whop_payment_id", String(data.id)).maybeSingle();
+          if (accForPay) break;
+          const { data: payRow } = await supabase
+            .from("payments").select("created_at, status").eq("whop_payment_id", String(data.id)).maybeSingle();
+          if (!payRow || payRow.status !== "succeeded" || Date.now() - new Date(payRow.created_at).getTime() > 86400_000) break;
+          console.error("payment.succeeded: platba už zapsaná, ale účet chybí — zakládám", data.id);
+        }
 
         const metadata = data.metadata ?? {};
         const email = data.user?.email ?? metadata.email;
@@ -327,7 +391,7 @@ serve(async (req) => {
         // nedoběhl první sync-account, takže hráč, co si dashboard otevřel
         // až o pár dní později, dostal 30denní okno posunuté o tyhle dny
         // navíc (reálně nahlášeno 21.9.).
-        await supabase.from("challenge_accounts").insert({
+        const { error: accInsertError } = await supabase.from("challenge_accounts").insert({
           user_id: user?.id ?? null,
           email: String(email),
           package_key: pkg.key,
@@ -337,7 +401,13 @@ serve(async (req) => {
           signup_ip: metadata.checkout_ip ?? null,
           payment_fingerprint: extractPaymentFingerprint(data),
           phase_started_at: new Date().toISOString(),
+          whop_payment_id: String(data.id),
         });
+        if (accInsertError) {
+          // souběžné doručení už účet založilo (unique whop_payment_id) → hotovo
+          if ((accInsertError as { code?: string }).code === "23505") break;
+          throw accInsertError; // 500 → Whop doručí znovu a účet se dozaloží
+        }
 
         // Reset po spálení: starý spálený účet dostane flag "reset_used", aby se
         // zlevněný reset nedal použít opakovaně na ten samý účet.
@@ -411,36 +481,40 @@ serve(async (req) => {
       // doporučitele stáhne. Tvar payloadu se mezi verzemi Whop API liší, id platby čteme
       // defenzivně (refund objekt nese payment, payment.refunded je platba sama).
       case "refund.created":
-      case "payment.refunded": {
-        const paymentId = data.payment?.id ?? data.payment_id ?? (event.type === "payment.refunded" ? data.id : null);
+      case "refund.updated":
+      case "payment.refunded":
+      case "dispute.created":
+      case "dispute.updated":
+      case "payment.disputed": {
+        const isDispute = String(event.type).includes("dispute");
+        const paymentId = data.payment?.id ?? data.payment_id ??
+          (event.type === "payment.refunded" || event.type === "payment.disputed" ? data.id : null);
         if (paymentId) {
           try {
             await revokeReferralForPayment(supabase, String(paymentId));
           } catch (e) {
             console.error("referral revoke selhal:", paymentId, e);
           }
+          // refund.updated / dispute.updated jen když skončil ve prospěch zákazníka (nebo stav neznáme)
+          const st = String(data.status ?? "").toLowerCase();
+          const settledAgainstUs = !st || /succeed|refunded|lost|won_by_customer|closed_lost|open|needs_response|created/.test(st);
+          if (event.type.endsWith(".updated") && !settledAgainstUs) break;
+          await handleRefund(supabase, String(paymentId), isDispute ? "disputed" : "refunded");
         }
         break;
       }
 
       // aktuální Whop dokumentace uvádí i membership.activated/deactivated,
       // proto zpracováváme obě pojmenování
+      // Membership události stav účtů NEMĚNÍ (audit V1): plány jsou jednorázové, účet zakládá
+      // payment.succeeded a ruší refund / dispute výš. Dřív se stav přepisoval na VŠECHNY účty
+      // e-mailu — oživovaly se spálené účty a Partner spadl zpět na "active" (ztratil nárok
+      // na odměnu i flag aktivačního poplatku).
       case "membership.went_valid":
       case "membership.activated":
       case "membership.went_invalid":
       case "membership.deactivated": {
-        const state =
-          event.type === "membership.went_valid" ||
-            event.type === "membership.activated"
-            ? "active"
-            : "cancelled";
-        const email = data.user?.email ?? data.metadata?.email;
-        if (email) {
-          await supabase
-            .from("challenge_accounts")
-            .update({ state })
-            .eq("email", String(email));
-        }
+        console.log("membership event (bez změny účtů):", event.type, data.id ?? "");
         break;
       }
 

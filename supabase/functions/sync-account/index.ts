@@ -15,6 +15,7 @@ import { packageByKey, resetPrice, currencyForLang } from "../_shared/packages.t
 import { enforceLossLimits } from "../_shared/loss-enforce.ts";
 import { lossLimitBreach } from "../_shared/loss-limits.ts";
 import { markMailboxProven } from "../_shared/mailbox.ts";
+import { fetchAllTickets, countQualifying, phaseRequirement } from "../_shared/account-tickets.ts";
 
 const ALLOWED_STATES = ["active", "funded", "breached", "pending_approval"];
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
@@ -108,9 +109,14 @@ serve(async (req) => {
           .filter((r: unknown) => typeof r === "string" && (r as string).length <= 100)
           .slice(0, 10)
       : [];
-    const flags = Array.isArray(body.flags)
+    // Klient smí poslat jen příznaky strategií ze svých tiketů. Příznaky, které patří serveru
+    // (aktivační poplatek, reset, refundace…), se od klienta NIKDY nepřebírají ani nemažou —
+    // dřív se celý seznam přepsal klientským, takže upravený prohlížeč si mohl sám přidat
+    // "activation_paid" a další sync ho naopak poctivému hráči smazal (audit S14).
+    const CLIENT_FLAGS = new Set(["arbitrage", "value"]);
+    const clientFlags: string[] = Array.isArray(body.flags)
       ? body.flags
-          .filter((f: unknown) => typeof f === "string" && (f as string).length <= 40)
+          .filter((f: unknown) => typeof f === "string" && CLIENT_FLAGS.has(f as string))
           .slice(0, 10)
       : [];
 
@@ -140,7 +146,7 @@ serve(async (req) => {
     // challenge účet přihlášeného hráče (nejnovější)
     const { data: account } = await supabase
       .from("challenge_accounts")
-      .select("id, email, package_key, state, phase, pending_phase, tickets_total, created_at, phase1_completed_at, phase2_completed_at, funded_at, signup_ip, payment_fingerprint, betting_profile, capital, phase_started_at, phase_baseline, breach_reason")
+      .select("id, email, package_key, state, phase, pending_phase, tickets_total, created_at, phase1_completed_at, phase2_completed_at, funded_at, signup_ip, payment_fingerprint, betting_profile, capital, phase_started_at, phase_baseline, breach_reason, flags")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -158,10 +164,8 @@ serve(async (req) => {
     // Portfolio.balance v js/portfolio.js. sync-tickets se volá VŽDY před
     // touhle funkcí (viz pushAccountSnapshot v js/dashboard.js), takže
     // nejnovější tiket už tu má být vidět.
-    const { data: ticketAgg } = await supabase
-      .from("tickets")
-      .select("stake, payout, status, placed_at, settled_at")
-      .eq("account_id", account.id);
+    // všechny tikety po stránkách (PostgREST jinak vrátí nejvýš 1 000 — audit S3)
+    const ticketAgg = await fetchAllTickets(supabase, account.id);
     const serverComputedBalance = (ticketAgg ?? []).reduce((bal, t) => {
       const stakeAmt = Number(t.stake) || 0;
       const payoutAmt = (t.status === "won" || t.status === "cashedout" || t.status === "push")
@@ -217,6 +221,10 @@ serve(async (req) => {
         clientState = account.state;
       }
     }
+    const phaseReq = phaseRequirement(
+      { capital: account.capital, phase: account.phase, phase_baseline: account.phase_baseline, phase_started_at: account.phase_started_at },
+      ticketAgg,
+    );
     let nextState: string;
     if (account.state === "breached") {
       nextState = "breached";
@@ -229,6 +237,10 @@ serve(async (req) => {
       nextState = account.state;
     } else if (clientState === "pending_approval" && (expectedNextPhase === null || pendingPhaseIn !== expectedNextPhase)) {
       console.error(`sync-account PENDING_TAMPER: account ${account.id} (phase ${account.phase}) asked for pending phase ${pendingPhaseIn} — ignored`);
+      nextState = account.state;
+    } else if (clientState === "pending_approval" && account.state !== "pending_approval" && !phaseReq.met) {
+      // žádost o schválení fáze jen když ji podle TIKETŮ opravdu splnil (cíl + 5 kvalifikačních tipů) — audit V4
+      console.error(`sync-account PENDING_UNMET: account ${account.id} phase ${account.phase} profit ${phaseReq.profit.toFixed(2)}/${phaseReq.target.toFixed(2)}, qualifying ${phaseReq.qualifying} — ignored`);
       nextState = account.state;
     } else {
       nextState = clientState;
@@ -255,7 +267,14 @@ serve(async (req) => {
 
     // aktivita: víc tiketů než při minulém syncu → účet je aktivní, reset
     // varování z pravidla neaktivity (account-maintenance je případně nastaví znovu)
-    const lastTicketStamp = ticketsTotal > (account.tickets_total ?? 0)
+    // počty tiketů a kvalifikačních tipů bere server z tabulky tickets, ne od klienta (audit V4, S14)
+    const serverTicketsTotal = ticketAgg.length;
+    const serverTicketsWon = ticketAgg.filter((t) => t.status === "won").length;
+    const serverQualifying = countQualifying(Number(account.capital) || 0, ticketAgg, account.phase_started_at);
+    if (qualifyingTickets !== serverQualifying || ticketsTotal !== serverTicketsTotal) {
+      console.log(`sync-account counts: account ${account.id} client q=${qualifyingTickets}/t=${ticketsTotal}, server q=${serverQualifying}/t=${serverTicketsTotal}`);
+    }
+    const lastTicketStamp = serverTicketsTotal > (account.tickets_total ?? 0)
       ? { last_ticket_at: now, inactivity_warned_7: false, inactivity_warned_13: false }
       : {};
 
@@ -279,12 +298,12 @@ serve(async (req) => {
         ...(enteringPending ? { pending_requested_at: now } : {}),
         phase_balance: finalBalance,
         profit: finalProfit,
-        qualifying_tickets: qualifyingTickets,
+        qualifying_tickets: serverQualifying,
         // důvod uzavření se po prvním zápisu nepřepisuje (serverová kontrola limitů ho nastaví sama)
         breach_reason: nextState === "breached" ? (account.state === "breached" ? (account.breach_reason ?? breachReason) : breachReason) : null,
-        flags,
-        tickets_total: ticketsTotal,
-        tickets_won: ticketsWon,
+        flags: [...new Set([...(Array.isArray(account.flags) ? account.flags : []).filter((f: string) => !CLIENT_FLAGS.has(f)), ...clientFlags])],
+        tickets_total: serverTicketsTotal,
+        tickets_won: serverTicketsWon,
         synced_at: now,
         ...(hwm != null ? { hwm } : {}),
         // fáze/baseline/den se při čekání na schválení nesmí přepsat klientem
@@ -301,7 +320,7 @@ serve(async (req) => {
         ...(account.state !== "pending_approval" && phaseStartedAt && !account.phase_started_at ? { phase_started_at: phaseStartedAt } : {}),
         ...(account.state !== "pending_approval" && dayStartDate ? { day_start_date: dayStartDate } : {}),
         ...(account.state !== "pending_approval" && dayStartBalance != null ? { day_start_balance: dayStartBalance } : {}),
-        ...(lastPayoutAt ? { last_payout_at: lastPayoutAt } : {}),
+        // last_payout_at se od klienta nepřebírá (audit S14) — odměny eviduje tabulka payouts
         ...phaseStamps,
         ...lastTicketStamp,
         ...(bettingProfile ? { betting_profile: bettingProfile } : {}),

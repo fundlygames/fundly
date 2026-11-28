@@ -7,6 +7,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { toUsd } from "../_shared/fx.ts";
+import { escapeLike } from "../_shared/referral.ts";
+import { isMailboxProven, jwtProvesMailbox, markMailboxProven } from "../_shared/mailbox.ts";
 
 const MAX_TICKETS_SHOWN = 5; // display cap dle zadání
 
@@ -39,12 +41,18 @@ serve(async (req) => {
     if (userError || !user?.email) {
       return jsonResponse({ error: "Please sign in." }, 401);
     }
+    // Registrace e-mail neověřuje — statistiky partnera ukážeme jen tomu, kdo dokázal, že schránku
+    // vlastní (přihlášení odkazem / kódem z e-mailu), audit S7.
+    if (!isMailboxProven(user)) {
+      if (jwtProvesMailbox(token)) await markMailboxProven(supabase, user, token);
+      else return jsonResponse({ error: "Please sign in with the link we sent to your e-mail to see partner stats.", needsEmailLink: true }, 403);
+    }
 
     // kódy vlastněné e-mailem přihlášeného uživatele
     const { data: codes, error: codesError } = await supabase
       .from("affiliate_codes")
       .select("code, plan_key, discount_pct, commission_pct, usage_limit, active, created_at")
-      .ilike("owner_email", user.email);
+      .ilike("owner_email", escapeLike(user.email)); // _ a % v e-mailu nesmí fungovat jako maska
     if (codesError) throw codesError;
 
     if (!codes || !codes.length) {

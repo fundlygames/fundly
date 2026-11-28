@@ -2,7 +2,8 @@
 <html lang="en" data-i18n-doc-title="meta.checkout">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Checkout | Fundly</title>
   <meta name="description" content="Pick a package, create an account and pay for the Fundly Challenge." />
   <meta name="theme-color" content="#020204" />
@@ -26,8 +27,8 @@
   <meta name="twitter:description" content="Complete your Fundly Challenge sign-up. Up to $100,000 in simulated capital, 80% performance split, fully simulated." />
   <meta name="twitter:image" content="https://fundly.games/assets/og-image.png" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261123i" />
-  <link rel="stylesheet" href="css/checkout.css?v=20261123i" />
+  <link rel="stylesheet" href="css/style.css?v=20261128b" />
+  <link rel="stylesheet" href="css/checkout.css?v=20261128b" />
   <!-- Warm up the connection to Whop's embedded-checkout CDN and cache the
        loader script ahead of time — step 3 only actually runs it once the
        user reaches payment, but the DNS/TLS handshake and script download
@@ -47,15 +48,15 @@
     fbq('track', 'PageView');
     window.clarity = window.clarity || function(){(window.clarity.q = window.clarity.q || []).push(arguments)};
   </script>
-  <script src="js/consent.js?v=20261123i"></script>
+  <script src="js/consent.js?v=20261128b"></script>
   <!-- backend (Supabase/Whop) + shared package data — defer, page works in demo mode too -->
-  <script defer src="js/config.js?v=20261123i"></script>
-  <script defer src="js/packages.js?v=20261123i"></script>
-  <script defer src="js/portfolio.js?v=20261123i"></script>
-  <script defer src="js/whop.js?v=20261123i"></script>
-  <script defer src="js/i18n.js?v=20261123i"></script>
-  <script defer src="js/referral.js?v=20261123i"></script>
-  <script defer src="js/checkout.js?v=20261123i"></script>
+  <script defer src="js/config.js?v=20261128b"></script>
+  <script defer src="js/packages.js?v=20261128b"></script>
+  <script defer src="js/portfolio.js?v=20261128b"></script>
+  <script defer src="js/whop.js?v=20261128b"></script>
+  <script defer src="js/i18n.js?v=20261128b"></script>
+  <script defer src="js/referral.js?v=20261128b"></script>
+  <script defer src="js/checkout.js?v=20261128b"></script>
 </head>
 <body>
 
@@ -158,7 +159,7 @@
 
               <label class="consent">
                 <input type="checkbox" id="consentTerms" />
-                <span data-i18n-html="co.agreeTermsHtml">I agree to the <a href="terms" class="lnk" target="_blank" rel="noopener">terms and conditions</a> and the <a href="privacy" class="lnk" target="_blank" rel="noopener">privacy policy</a>.</span>
+                <span data-i18n-html="co.agreeTermsHtml">I am 18 or older and I agree to the <a href="terms" class="lnk" target="_blank" rel="noopener">terms and conditions</a> and the <a href="privacy" class="lnk" target="_blank" rel="noopener">privacy policy</a>.</span>
               </label>
               <label class="consent">
                 <input type="checkbox" id="consentRules" />
@@ -228,8 +229,8 @@
     <button class="btn btn-primary" id="coMbCta" type="button" data-i18n="co.continueBtn">Continue</button>
   </div>
 
-  <script src="js/promo-banner.js?v=20261123i"></script>
-  <script src="js/track.js?v=20261123i"></script>
-  <script src="js/telegram-widget.js?v=20261123i"></script>
+  <script src="js/promo-banner.js?v=20261128b"></script>
+  <script src="js/track.js?v=20261128b"></script>
+  <script src="js/telegram-widget.js?v=20261128b"></script>
 </body>
 </html>

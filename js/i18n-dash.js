@@ -21,9 +21,9 @@ FUNDLY_I18N.extend("en", { dash: {
   "rules": "Rules",
   "journey": "Journey",
   "tips": "Tips",
-  "enter_consistent_amounts_1_to_2_of_capit": "Enter consistent amounts — 1 to 2 % of capital per ticket is plenty.",
+  "enter_consistent_amounts_1_to_2_of_capit": "Enter consistent amounts — around 1 % of capital per tip is plenty (max. 1.5 %).",
   "stick_to_sports_and_leagues_you_truly_kn": "Stick to sports and leagues you truly know — volume alone won't hit the target.",
-  "max_loss_is_a_fixed_10_of_capital_no_tra": "Max. loss is a fixed −10 % of capital, no trailing — the floor never moves.",
+  "max_loss_is_a_fixed_10_of_capital_no_tra": "Max. loss is −10 % of capital — fixed in Phases 1–2, trailing from your high on the Partner account.",
   "you_have_30_days_to_hit_the_target_don_t": "You have 30 days to hit the target — don't rush. On average, roughly +0.35 % of capital per day is enough.",
   "refresh": "Refresh",
   "ticket_overview": "Ticket overview",
@@ -65,9 +65,9 @@ FUNDLY_I18N.extend("en", { dash: {
   "matches": "Matches:",
   "ticket": "Ticket",
   "view_ticket": "View ticket ›",
-  "top_bettors_only_those_with_sharing_enab": "Top bettors — only those with sharing enabled in their profile are shown.",
+  "top_analysts_only_those_with_sharing_enab": "Top analysts — only those with sharing enabled in their profile are shown.",
   "all_time_ranking": "All-time ranking",
-  "the_best_bettors_by_profit_roi_and_win_r": "The best bettors by profit, ROI and win rate.",
+  "the_best_analysts_by_profit_roi_and_win_r": "The best analysts by profit, ROI and success rate.",
   "profit": "Profit",
   "roi": "ROI",
   "win_rate": "Win rate",
@@ -206,9 +206,9 @@ FUNDLY_I18N.extend("cs", { dash: {
   "rules": "Pravidla",
   "journey": "Cesta",
   "tips": "Tipy",
-  "enter_consistent_amounts_1_to_2_of_capit": "Zadávej vyrovnané částky — 1 až 2 % kapitálu na tip úplně stačí.",
+  "enter_consistent_amounts_1_to_2_of_capit": "Zadávej vyrovnané částky — kolem 1 % kapitálu na tip úplně stačí (max. 1,5 %).",
   "stick_to_sports_and_leagues_you_truly_kn": "Drž se sportů a lig, kterým opravdu rozumíš — samotný počet tipů tě k cíli nedostane.",
-  "max_loss_is_a_fixed_10_of_capital_no_tra": "Max. ztráta je pevných −10 % kapitálu, bez posouvání — dno se nikdy nehne.",
+  "max_loss_is_a_fixed_10_of_capital_no_tra": "Max. ztráta je −10 % kapitálu — ve Fázi 1–2 pevná, na účtu Partner se posouvá od tvého maxima.",
   "you_have_30_days_to_hit_the_target_don_t": "Na splnění cíle máš 30 dní — nespěchej. V průměru stačí zhruba +0,35 % kapitálu denně.",
   "refresh": "Obnovit",
   "ticket_overview": "Přehled tipů",
@@ -250,9 +250,9 @@ FUNDLY_I18N.extend("cs", { dash: {
   "matches": "Zápasy:",
   "ticket": "Tip",
   "view_ticket": "Zobrazit tip ›",
-  "top_bettors_only_those_with_sharing_enab": "Nejlepší tipéři — zobrazují se jen ti, kteří mají v profilu zapnuté sdílení.",
+  "top_analysts_only_those_with_sharing_enab": "Nejlepší tipéři — zobrazují se jen ti, kteří mají v profilu zapnuté sdílení.",
   "all_time_ranking": "Celkové pořadí",
-  "the_best_bettors_by_profit_roi_and_win_r": "Nejlepší tipéři podle zisku, ROI a úspěšnosti.",
+  "the_best_analysts_by_profit_roi_and_win_r": "Nejlepší tipéři podle zisku, ROI a úspěšnosti.",
   "profit": "Zisk",
   "roi": "ROI",
   "win_rate": "Úspěšnost",
@@ -382,3 +382,12 @@ FUNDLY_I18N.extend("cs", { dash: {
   back_to_accounts: "← Zpět na tvoje účty", access_title: "Tvůj přístup k platformě pokračuje",
 } });
 
+// Rebríček: „analytici“ místo „sázkaři“ (audit S10, 28. 11. 2026)
+FUNDLY_I18N.extend("en", { dash: {
+  "top_bettors_only_those_with_sharing_enab": "Top analysts — only those with sharing enabled in their profile are shown.",
+  "the_best_bettors_by_profit_roi_and_win_r": "The best analysts by profit, ROI and success rate."
+} });
+FUNDLY_I18N.extend("cs", { dash: {
+  "top_bettors_only_those_with_sharing_enab": "Nejlepší analytici — zobrazují se jen ti, kdo mají sdílení zapnuté v profilu.",
+  "the_best_bettors_by_profit_roi_and_win_r": "Nejlepší analytici podle zisku, ROI a úspěšnosti."
+} });

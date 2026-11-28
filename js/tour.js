@@ -42,7 +42,7 @@
       en: ["Limits and rules", "Keep an eye on the max. total loss (−10 % of capital) and the daily limit (−4 %, resets at midnight UTC). The tabs also show the rules and your path to a Partner account."],
     },
     recent: {
-      cs: ["Poslední tipy", "Tvoje poslední tipy a jejich stav — čeká, výhra, prohra nebo vráceno."],
+      cs: ["Poslední tipy", "Tvoje poslední tipy a jejich stav — čeká, úspěšný, neúspěšný nebo vrácený."],
       en: ["Recent tips", "Your latest tips and their status — pending, won, lost or returned."],
     },
     navTips: {
@@ -95,7 +95,7 @@
     },
     // vysvětlivky jednotlivých sekcí
     perfStats: { cs: ["Statistiky", "Úspěšnost, průměrný kurz, zisk a další čísla za celý balíček."], en: ["Statistics", "Win rate, average odds, profit and more for your whole package."] },
-    perfBreak: { cs: ["Rozpad tipů", "Kolik tipů je vyhraných, prohraných, vrácených a čekajících."], en: ["Tip breakdown", "How many tips are won, lost, returned and pending."] },
+    perfBreak: { cs: ["Rozpad tipů", "Kolik tipů je úspěšných, neúspěšných, vrácených a čekajících."], en: ["Tip breakdown", "How many tips are won, lost, returned and pending."] },
     perfDaily: { cs: ["Den po dni", "Vývoj zůstatku a čistý výsledek každého dne v aktuální fázi."], en: ["Day by day", "Balance and net result for each day of the current phase."] },
     rwForm: { cs: ["Žádost o odměnu", "Zadej částku a způsob — dostaneš 80 % zisku, max. $4,000 na žádost. Žádost schválíme do 24 hodin."], en: ["Reward request", "Enter the amount and method — you receive 80 % of the profit, max. $4,000 per request. We approve requests within 24 hours."] },
     rwConds: { cs: ["Podmínky", "Před odměnou: rezerva +5 %, 5 kvalifikačních tipů, ověření totožnosti a 14 dní od poslední odměny."], en: ["Conditions", "Before a reward: +5 % buffer, 5 qualifying tips, identity verification and 14 days since the last reward."] },
