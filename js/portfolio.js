@@ -647,6 +647,11 @@ const Portfolio = (() => {
     // Je to jen varování, ne blokace: hráč smí vsadit i přes riziko
     // breach, ale musí o něm vědět předem (na žádost testera).
     const worst = worstCaseInfo(state, amount);
+    // Celkový limit ztráty: server tiket, který by při prohře všech otevřených tipů limit překročil,
+    // stornuje (sync-tickets, audit S4) — klient ho proto rovnou nepustí. Denní limit = jen varování.
+    if (worst.worstCaseBalance < worst.totalFloor - 0.5) {
+      return { ok: false, error: portfolioT("dashjs.val.exposureTotal", "If all your open tips lost, this entry would take you past the maximum loss limit. Lower the entry or wait for open tips to settle.") };
+    }
     const worstCaseWarning = (worst.worstCaseBalance < worst.dailyFloor || worst.worstCaseBalance < worst.totalFloor)
       ? portfolioT("dashjs.val.worstCase", "Heads up: if every open ticket lost, this bet would breach your loss limit and could burn the account.")
       : null;

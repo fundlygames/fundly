@@ -19,6 +19,9 @@ import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { verifyTicketOutcome, type VerifySelection } from "../_shared/settle-verify.ts";
 import { staticAdmission, fetchEventInfo, evaluateSelection, type DraftSelection } from "../_shared/ticket-admission.ts";
 import { enforceLossLimits } from "../_shared/loss-enforce.ts";
+import { VOID } from "../_shared/ticket-admission.ts";
+import { fetchAllTickets, ticketBalance } from "../_shared/account-tickets.ts";
+import { settledPhaseBalance, fundedTrailing, MAX_LOSS_PCT } from "../_shared/loss-limits.ts";
 
 const STATUSES = ["pending", "won", "lost", "push", "cashedout"];
 const MAX_BATCH = 200;
@@ -72,7 +75,7 @@ serve(async (req) => {
 
     const { data: account } = await supabase
       .from("challenge_accounts")
-      .select("id, capital, phase, state")
+      .select("id, capital, phase, state, phase_started_at, phase_baseline")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -169,11 +172,30 @@ serve(async (req) => {
         ? await fetchEventInfo(newDrafts.flatMap((r) => r.selections.map((s) => String(s.eventId))), apiKey, bookmakers)
         : new Map();
 
+      // Zůstatek a otevřené riziko podle tiketů (audit S4): vklad nesmí být vyšší než dostupný
+      // zůstatek a součet otevřených vkladů nesmí přesáhnout zbytek celkového limitu ztráty
+      // (fáze 1–2 statický floor kapitál − 10 %, Partner trailing hwm − 10 %). Denní limit je dál
+      // jen varování v klientovi (rozhodnutí z testování), server ho vynucuje až po vyhodnocení.
+      const capNum = Number(account.capital) || 0;
+      const allTix = await fetchAllTickets(supabase, account.id);
+      let available = ticketBalance(capNum, allTix); // už bez otevřených vkladů
+      let openStakes = allTix.filter((t) => t.status === "pending").reduce((s, t) => s + (Number(t.stake) || 0), 0);
+      const lossAcc = { capital: account.capital, phase: Number(account.phase) || 1, state: String(account.state), phase_started_at: account.phase_started_at, phase_baseline: account.phase === 1 ? account.capital : account.phase_baseline };
+      const funded = account.state === "funded";
+      const ft = funded ? fundedTrailing(lossAcc, allTix) : null;
+      const settledBal = funded ? ft!.balance : settledPhaseBalance(lossAcc, allTix);
+      const totalFloor = funded ? ft!.hwm - capNum * MAX_LOSS_PCT : capNum * (1 - MAX_LOSS_PCT);
+
       for (const r of newDrafts) {
         const sels = r.selections as DraftSelection[];
         let reason: string | null = null;
         const st = staticAdmission({ stake: r.stake, selections: sels }, account, pendingEventIds);
         reason = st.reason;
+        if (!reason && capNum > 0) {
+          const stake = Number(r.stake) || 0;
+          if (stake > available + 0.5) reason = VOID.balance;
+          else if (settledBal - openStakes - stake < totalFloor - 0.5) reason = VOID.exposure;
+        }
         if (!reason) {
           for (const s of sels) {
             reason = evaluateSelection(s, infoMap.get(String(s.eventId)), bookmakers, nowMs);
@@ -194,7 +216,11 @@ serve(async (req) => {
         const claimed = new Date(r.placed_at).getTime();
         const placedAt = (claimed >= nowMs - 120_000 && claimed <= nowMs + 5_000) ? r.placed_at : nowIso;
         admission.set(r.client_ticket_id!, { reason, combinedOdds: st.combinedOdds, selections: verifiedSelections, placedAt });
-        if (!reason) for (const s of sels) pendingEventIds.add(String(s.eventId));
+        if (!reason) {
+          for (const s of sels) pendingEventIds.add(String(s.eventId));
+          available -= Number(r.stake) || 0;
+          openStakes += Number(r.stake) || 0;
+        }
       }
     }
 

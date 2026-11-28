@@ -58,6 +58,8 @@ export const VOID = {
   oddsChanged: "The odds had changed by the time the ticket was received.",
   notLive: "The match had already started and could not be confirmed as live.",
   unverifiable: "We couldn't verify the match right now, so your entry was returned. Please try again in a moment.",
+  balance: "The entry was larger than your available balance.",
+  exposure: "If all your open tips lost, this entry would take you past the maximum loss limit.",
   badEvent: "The match reference on the ticket was invalid.",
 } as const;
 

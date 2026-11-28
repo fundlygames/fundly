@@ -29,6 +29,8 @@ const SERVER_MSG_KEYS = {
   "The match had already started and could not be confirmed as live.": "notLive",
   "We couldn't verify the match right now, so your entry was returned. Please try again in a moment.": "unverifiable",
   "The match reference on the ticket was invalid.": "badEvent",
+  "The entry was larger than your available balance.": "balance",
+  "If all your open tips lost, this entry would take you past the maximum loss limit.": "exposure",
   "Please sign in to make a withdrawal.": "signInWd",
   "Choose a payout method.": "chooseMethod",
   "You have no challenge account.": "noAccount",
