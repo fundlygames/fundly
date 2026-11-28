@@ -771,7 +771,8 @@ async function refreshAfterSettlement() {
   if (typeof scheduleAccountSync === "function") scheduleAccountSync();
 }
 refreshAfterSettlement();
-setInterval(refreshAfterSettlement, 5 * 60 * 1000);
+// časovače neběží ve skryté kartě (baterie, data — audit S13); po návratu se jednou doženou
+setInterval(() => { if (!document.hidden) refreshAfterSettlement(); }, 5 * 60 * 1000);
 
 // ---------- server sync stavu účtu (jen přihlášený uživatel, fire-and-forget) ----------
 // Snapshot je stavěn ze stejných helperů jako UI (drawdownInfo, kvalifikační
@@ -1457,7 +1458,12 @@ async function pollRemoteAccountSync() {
     showToast("win", ft("dashjs.toast.synced"), ft("dashjs.toast.syncedBody"));
   } catch (e) { /* best-effort, zkusí se to zas při dalším pollu */ }
 }
-setInterval(pollRemoteAccountSync, 20000);
+setInterval(() => { if (!document.hidden) pollRemoteAccountSync(); }, 20000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  pollRemoteAccountSync();
+  refreshAfterSettlement();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") pollRemoteAccountSync();
 });
@@ -2876,7 +2882,7 @@ async function autoRefreshLiveMatches() {
 }
 // 30 s: nové/skončené zápasy, skóre a čas. Samotné KURZY se v živém režimu aktualizují
 // každé ~2 s z WebSocket relé (pollLiveOdds níže).
-setInterval(autoRefreshLiveMatches, 30 * 1000);
+setInterval(() => { if (!document.hidden) autoRefreshLiveMatches(); }, 30 * 1000);
 
 // ---------- živé kurzy v reálném čase (WebSocket relé odds-stream → tabulka live_odds) ----------
 // odds-api posílá změnu kurzu ~1 s po bookmakerovi; relé ji zapíše do DB a tady se každé

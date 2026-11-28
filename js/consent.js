@@ -105,7 +105,8 @@
       ".cookie-more{color:#9a9aa8;font-size:12px;margin-right:4px}" +
       ".cookie-btn{border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #ffffff2a;background:transparent;color:#e8e8ec}" +
       ".cookie-accept{background:#14f195;color:#04140c;border-color:#14f195}" +
-      "@media (max-width:560px){.cookie-bar{left:10px;right:10px;bottom:10px}.cookie-actions{width:100%}.cookie-btn{flex:1}}";
+      // telefon: kompaktně a NAHOŘE — dole by zakryla spodní navigaci, lištu tipu i tlačítko v pokladně (audit S13)
+      "@media (max-width:560px){.cookie-bar{left:8px;right:8px;top:8px;bottom:auto;padding:10px 12px;gap:8px}.cookie-text{flex-basis:100%;font-size:12px}.cookie-actions{width:100%}.cookie-btn{flex:1;padding:8px 10px}}";
     document.head.appendChild(st);
   }
 

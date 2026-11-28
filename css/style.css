@@ -1168,7 +1168,7 @@ footer {
   border-radius: 12px;
   padding: 10px 12px;
   color: var(--text-primary);
-  font-size: .9375rem;
+  font-size: 1rem; /* 16 px — menší písmo v inputu iOS při kliknutí přiblíží (zoom je povolený, audit S13) */
   font-family: inherit;
   transition: border-color .15s var(--ease);
 }
@@ -1314,3 +1314,12 @@ footer {
 }
 .auth-magic { width: 100%; margin-top: 8px; }
 .auth-magic[hidden] { display: none; }
+
+/* telefon: menší verze obrázků na pozadí (hero 650 KB → ~100 KB) — audit S13 */
+@media (max-width: 767px) {
+  .hero-bg { background-image: url("../assets/hero-m.jpg"); }
+  .tile-vault .tile-img { background-image: url("../assets/bento-vault-m.jpg"); }
+  .tile-analytics .tile-img { background-image: url("../assets/bento-analytics-m.jpg"); }
+  .tile-rules .tile-img { background-image: url("../assets/bento-rules-m.jpg"); }
+  .tile-support .tile-img { background-image: url("../assets/bento-payout-m.jpg"); }
+}
