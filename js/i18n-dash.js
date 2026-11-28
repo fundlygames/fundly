@@ -65,9 +65,9 @@ FUNDLY_I18N.extend("en", { dash: {
   "matches": "Matches:",
   "ticket": "Ticket",
   "view_ticket": "View ticket ›",
-  "top_bettors_only_those_with_sharing_enab": "Top bettors — only those with sharing enabled in their profile are shown.",
+  "top_analysts_only_those_with_sharing_enab": "Top analysts — only those with sharing enabled in their profile are shown.",
   "all_time_ranking": "All-time ranking",
-  "the_best_bettors_by_profit_roi_and_win_r": "The best bettors by profit, ROI and win rate.",
+  "the_best_analysts_by_profit_roi_and_win_r": "The best analysts by profit, ROI and success rate.",
   "profit": "Profit",
   "roi": "ROI",
   "win_rate": "Win rate",
@@ -250,9 +250,9 @@ FUNDLY_I18N.extend("cs", { dash: {
   "matches": "Zápasy:",
   "ticket": "Tip",
   "view_ticket": "Zobrazit tip ›",
-  "top_bettors_only_those_with_sharing_enab": "Nejlepší tipéři — zobrazují se jen ti, kteří mají v profilu zapnuté sdílení.",
+  "top_analysts_only_those_with_sharing_enab": "Nejlepší tipéři — zobrazují se jen ti, kteří mají v profilu zapnuté sdílení.",
   "all_time_ranking": "Celkové pořadí",
-  "the_best_bettors_by_profit_roi_and_win_r": "Nejlepší tipéři podle zisku, ROI a úspěšnosti.",
+  "the_best_analysts_by_profit_roi_and_win_r": "Nejlepší tipéři podle zisku, ROI a úspěšnosti.",
   "profit": "Zisk",
   "roi": "ROI",
   "win_rate": "Úspěšnost",
@@ -382,3 +382,12 @@ FUNDLY_I18N.extend("cs", { dash: {
   back_to_accounts: "← Zpět na tvoje účty", access_title: "Tvůj přístup k platformě pokračuje",
 } });
 
+// Rebríček: „analytici“ místo „sázkaři“ (audit S10, 28. 11. 2026)
+FUNDLY_I18N.extend("en", { dash: {
+  "top_bettors_only_those_with_sharing_enab": "Top analysts — only those with sharing enabled in their profile are shown.",
+  "the_best_bettors_by_profit_roi_and_win_r": "The best analysts by profit, ROI and success rate."
+} });
+FUNDLY_I18N.extend("cs", { dash: {
+  "top_bettors_only_those_with_sharing_enab": "Nejlepší analytici — zobrazují se jen ti, kdo mají sdílení zapnuté v profilu.",
+  "the_best_bettors_by_profit_roi_and_win_r": "Nejlepší analytici podle zisku, ROI a úspěšnosti."
+} });
