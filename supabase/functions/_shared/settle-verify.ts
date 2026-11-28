@@ -27,7 +27,7 @@ type EventResult = { found: true; status: string; ft: Period; p1: Period; reg?: 
 async function fetchEventResult(id: string, apiKey: string): Promise<EventResult> {
   if (isCustomEventId(id)) return await customEventResult(id); // vlastní zápas z custom_events
   try {
-    const res = await fetch(`${API_BASE}/events/${id}?apiKey=${apiKey}`);
+    const res = await fetch(`${API_BASE}/events/${encodeURIComponent(id)}?apiKey=${apiKey}`);
     if (res.status === 404) return { found: false };
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     // deno-lint-ignore no-explicit-any

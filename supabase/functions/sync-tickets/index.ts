@@ -87,7 +87,7 @@ serve(async (req) => {
     const saneSelections = (list: any) =>
       Array.isArray(list)
         ? list.slice(0, 20).map((s: Record<string, unknown>) => ({
-            eventId: saneStr(s.eventId, 60),
+            eventId: saneStr(s.eventId, 80),
             sport: saneStr(s.sport, 60),
             league: saneStr(s.league, 120),
             homeTeam: saneStr(s.homeTeam, 80),
@@ -180,10 +180,15 @@ serve(async (req) => {
             if (reason) break;
           }
         }
-        // čas začátku zápasu bere server od odds-api, ne od klienta (rozhoduje o cash-outu i o "live")
+        // čas začátku i sport zápasu bere server od odds-api, ne od klienta (rozhoduje o cash-outu,
+        // o "live" a o tom, které trhy jdou u sportu vyhodnotit — audit K3)
         const verifiedSelections = r.selections.map((s) => {
           const info = infoMap.get(String(s.eventId));
-          return info?.date ? { ...s, startTime: new Date(info.date).toISOString() } : s;
+          return {
+            ...s,
+            ...(info?.date ? { startTime: new Date(info.date).toISOString() } : {}),
+            ...(info?.sport ? { sport: info.sport } : {}),
+          };
         });
         // čas podání: klientovu hodnotu jen přibližně potvrdit (posun hodin), jinak je to čas doručení
         const claimed = new Date(r.placed_at).getTime();

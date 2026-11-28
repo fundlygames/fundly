@@ -27,6 +27,8 @@ const SERVER_MSG_KEYS = {
   "That market was no longer available when the ticket was received.": "noMarket",
   "The odds had changed by the time the ticket was received.": "oddsChanged",
   "The match had already started and could not be confirmed as live.": "notLive",
+  "We couldn't verify the match right now, so your entry was returned. Please try again in a moment.": "unverifiable",
+  "The match reference on the ticket was invalid.": "badEvent",
   "Please sign in to make a withdrawal.": "signInWd",
   "Choose a payout method.": "chooseMethod",
   "You have no challenge account.": "noAccount",
@@ -2290,8 +2292,8 @@ function renderMatchDetail(m) {
       </button>
     </div>
     <div class="detail-head">
-      <div class="m-league">${leagueName(m.league)}</div>
-      <div class="detail-teams">${teamName(m.home)} <span>vs</span> ${teamName(m.away)}</div>
+      <div class="m-league">${esc(leagueName(m.league))}</div>
+      <div class="detail-teams">${esc(teamName(m.home))} <span>vs</span> ${esc(teamName(m.away))}</div>
       ${window.FundlyLeagues && FundlyLeagues.venue(m.league) ? `<div class="m-venue"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2"/></svg> ${esc(FundlyLeagues.venue(m.league))}</div>` : ""}
       <div class="m-time">${m.live ? `<span class="live">● LIVE${liveScore(m)}</span>${liveClock(m) ? ` · ${liveClock(m)}` : ""} · ` : ""}${m.live ? "" : `${fmtTime(m.date)} · `}${ftp("dashjs.bet.markets", m.markets.length)}</div>
     </div>
@@ -2425,8 +2427,8 @@ function matchRowHtml(m) {
     <div class="match-head" role="button" tabindex="0" aria-label="${ftf("dashjs.bet.openDetail", { home: m.home, away: m.away })}">
       ${ow ? ow.starHtml(m) : ""}
       <div class="m-info">
-        <div class="m-league">${leagueName(m.league)}</div>
-        <div class="m-teams">${teamName(m.home)} – ${teamName(m.away)}</div>
+        <div class="m-league">${esc(leagueName(m.league))}</div>
+        <div class="m-teams">${esc(teamName(m.home))} – ${esc(teamName(m.away))}</div>
         <div class="m-time">${m.live ? `<span class="live">● LIVE${liveScore(m)}</span>${liveClock(m) ? ` · ${liveClock(m)}` : ""}` : fmtTime(m.date)}${extra > 0 ? ` · ${ftp("dashjs.bet.moreMarkets", extra)}` : ""}</div>
       </div>
       <div class="m-odds">
@@ -2562,8 +2564,8 @@ function renderSlip() {
     ${slip.map((s) => `
       <div class="slip-item">
         <span class="si-info">
-          <span class="si-match">${s.match}</span><br />
-          <span class="si-pick">${ftf("dashjs.slip.pick", { pick: s.pick })}</span>
+          <span class="si-match">${esc(s.match)}</span><br />
+          <span class="si-pick">${esc(ftf("dashjs.slip.pick", { pick: s.pick }))}</span>
         </span>
         <span class="si-odds">${s.odds.toFixed(2)}</span>
         <button class="si-x" data-remove="${s.id}" aria-label="${ft("dashjs.slip.remove")}">
@@ -2990,8 +2992,8 @@ function renderLb() {
   el.innerHTML = rows.map((r, i) => `
     <div class="lb-row ${r.isMe ? "me" : ""}">
       <span class="lb-rank">${i + 1}</span>
-      <span class="pay2-av">${r.name.split(" ").map((w) => w[0]).join("").replace(".", "").slice(0, 2).toUpperCase()}</span>
-      <span class="lb-name">${r.name}${r.isMe ? ft("dashjs.lb.you") : ""}<small>${packageByKey(r.packageKey || "").name}</small></span>
+      <span class="pay2-av">${esc(String(r.name || "").split(" ").map((w) => w[0] || "").join("").replace(".", "").slice(0, 2).toUpperCase())}</span>
+      <span class="lb-name">${esc(r.name)}${r.isMe ? ft("dashjs.lb.you") : ""}<small>${packageByKey(r.packageKey || "").name}</small></span>
       <span class="lb-val">${val(r)}</span>
     </div>`).join("");
 }
@@ -3657,7 +3659,7 @@ function ticketDetailHtml(t) {
   return `
     <div class="tk-sels">
       ${t.selections.map((s) => `
-        <div class="tk-sel"><span>${s.homeTeam && s.awayTeam ? `${s.homeTeam} – ${s.awayTeam}` : (s.league || ft("dashjs.common.match"))} · ${s.pickLabel || s.field}<br><small style="color:var(--text-muted)">${fmtTime(s.startTime)}</small></span><span class="n">${s.oddValue.toFixed(2)}</span></div>`).join("")}
+        <div class="tk-sel"><span>${esc(s.homeTeam && s.awayTeam ? `${teamName(s.homeTeam)} – ${teamName(s.awayTeam)}` : (s.league || ft("dashjs.common.match")))} · ${esc(s.pickLabel || s.field)}<br><small style="color:var(--text-muted)">${fmtTime(s.startTime)}</small></span><span class="n">${s.oddValue.toFixed(2)}</span></div>`).join("")}
     </div>
     <div class="tk-meta">
       <span>${ft("dashjs.common.entrySize")} <b>${usd(t.stake)}</b></span>
