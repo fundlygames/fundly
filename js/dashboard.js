@@ -1783,7 +1783,7 @@ const MAIN_MARKETS = ["ML", "3-Way Result"];
 // Trhy podle sportu: u MMA, stolního tenisu, šipek a wrestlingu hlásí zdroj výsledků skóre v jiné
 // jednotce než linie trhu (např. stolní tenis: sety vs. počet bodů) — nabízíme jen trhy, které jdou
 // spravedlivě vyhodnotit. Shodně se supabase/functions/_shared/settle.ts SPORT_MARKETS.
-const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"] };
+const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"], tennis: ["ML"], volleyball: ["ML"], "beach-volleyball": ["ML"], badminton: ["ML"], squash: ["ML"] };
 function gradeableMarket(sport, name) {
   if (!GRADEABLE_MARKETS.has(name)) return false;
   const allowed = SPORT_MARKETS[sport];

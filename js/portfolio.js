@@ -770,7 +770,7 @@ const Portfolio = (() => {
   // Trhy, které neumíme spolehlivě vyhodnotit, vrací "push" (vklad zpět)
   // místo hádání výsledku.
   // shodně se supabase/functions/_shared/settle.ts SPORT_MARKETS (skóre zdroje v jiné jednotce než linie trhu)
-  const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"] };
+  const SPORT_MARKETS = { "mixed-martial-arts": ["ML"], mma: ["ML"], "table-tennis": ["ML", "Spread"], darts: ["ML"], wrestling: ["ML"], tennis: ["ML"], volleyball: ["ML"], "beach-volleyball": ["ML"], badminton: ["ML"], squash: ["ML"] };
   function settleSelection(sel, scores) {
     const market = sel.marketName;
     const allowed = SPORT_MARKETS[sel.sport];
