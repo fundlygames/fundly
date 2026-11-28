@@ -14,7 +14,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "../_shared/cors.ts";
-import { isValidAdminKey } from "../_shared/admin.ts";
+import { isCronOrAdminKey } from "../_shared/admin.ts";
 
 const API_BASE = "https://api.odds-api.io/v3";
 
@@ -33,7 +33,7 @@ serve(async (req) => {
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-  if (!(await isValidAdminKey(req))) {
+  if (!(await isCronOrAdminKey(req))) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 

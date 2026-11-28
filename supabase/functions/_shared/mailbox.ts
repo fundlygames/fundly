@@ -55,12 +55,42 @@ function randomPassword(): string {
 
 export type PurchaseAccessAction = "proven" | "fresh" | "reset" | "reset_failed";
 
+export async function signupIpHash(ip: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fundly-signup:" + ip));
+  return Array.from(new Uint8Array(d).slice(0, 16)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Zapíše k čerstvě založenému účtu hash IP registrace (jen poprvé). Best-effort.
+// deno-lint-ignore no-explicit-any
+export async function recordSignupIp(supabase: any, user: any, ip: string): Promise<void> {
+  try {
+    if (!user?.id || !ip || user?.app_metadata?.signup_ip_hash) return;
+    const created = new Date(user?.created_at ?? 0).getTime();
+    if (!Number.isFinite(created) || Date.now() - created > FRESH_SIGNUP_MS) return;
+    await supabase.auth.admin.updateUserById(user.id, {
+      app_metadata: { ...(user.app_metadata ?? {}), signup_ip_hash: await signupIpHash(ip) },
+    });
+  } catch (e) {
+    console.error("recordSignupIp:", e);
+  }
+}
+
 // Voláno při nákupu pro už existujícího auth uživatele s e-mailem kupujícího.
 // deno-lint-ignore no-explicit-any
-export async function secureUserForPurchase(supabase: any, user: any, nowMs = Date.now()): Promise<PurchaseAccessAction> {
+export async function secureUserForPurchase(
+  supabase: any,
+  user: any,
+  nowMs = Date.now(),
+  checkoutIp: string | null = null,
+): Promise<PurchaseAccessAction> {
   if (isMailboxProven(user)) return "proven";
   const created = new Date(user?.created_at ?? 0).getTime();
-  if (Number.isFinite(created) && nowMs - created <= FRESH_SIGNUP_MS) return "fresh";
+  // čerstvá registrace platí jen ze stejné sítě jako checkout (audit N8)
+  const ipHash = user?.app_metadata?.signup_ip_hash;
+  if (
+    Number.isFinite(created) && nowMs - created <= FRESH_SIGNUP_MS &&
+    typeof ipHash === "string" && checkoutIp && ipHash === (await signupIpHash(checkoutIp))
+  ) return "fresh";
   try {
     const { error } = await supabase.auth.admin.updateUserById(user.id, { password: randomPassword() });
     if (error) throw error;

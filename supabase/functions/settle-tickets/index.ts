@@ -20,7 +20,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { enforceLossLimits } from "../_shared/loss-enforce.ts";
 import { jsonResponse } from "../_shared/cors.ts";
-import { isValidAdminKey } from "../_shared/admin.ts";
+import { isCronOrAdminKey } from "../_shared/admin.ts";
 import { settleSelection, type Selection } from "../_shared/settle.ts";
 import { customEventResult, isCustomEventId } from "../_shared/custom-events.ts";
 import { finalScore, halfScore, regulationScore } from "../_shared/final-score.ts";
@@ -81,7 +81,7 @@ serve(async (req) => {
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-  if (!(await isValidAdminKey(req))) {
+  if (!(await isCronOrAdminKey(req))) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
@@ -112,9 +112,13 @@ serve(async (req) => {
         .map((s) => s.eventId as string),
     )].slice(0, MAX_EVENTS_PER_RUN);
 
+    // výsledky zápasů po dávkách souběžně (dřív sekvenčně až 300 volání → riziko timeoutu, audit N11)
     const statusMap = new Map<string, EventResult>();
-    for (const id of eventIds) {
-      statusMap.set(id, await fetchEvent(id, apiKey));
+    const FETCH_CONCURRENCY = 6;
+    for (let i = 0; i < eventIds.length; i += FETCH_CONCURRENCY) {
+      const batch = eventIds.slice(i, i + FETCH_CONCURRENCY);
+      const res = await Promise.all(batch.map((id) => fetchEvent(id, apiKey)));
+      batch.forEach((id, k) => statusMap.set(id, res[k]));
     }
 
     let settledCount = 0;
@@ -179,9 +183,10 @@ serve(async (req) => {
         .eq("id", ticket.id)
         .eq("status", "pending") // pojistka proti souběžnému zápisu
         .select("id");
-      if (!error) { settledCount++; if (status === "lost" && ticket.account_id) lostAccounts.add(ticket.account_id); }
-      // push jen když řádek opravdu přepsal tenhle běh (klient ho mezitím nevyřídil sám)
+      // počítá se jen řádek, který opravdu přepsal tenhle běh (klient ho mezitím nevyřídil sám, audit N11)
       if (!error && updated?.length) {
+        settledCount++;
+        if (status === "lost" && ticket.account_id) lostAccounts.add(ticket.account_id);
         pushQueue.push({ id: ticket.id, account_id: ticket.account_id, status, stake: ticket.stake, payout, selections });
       }
     }

@@ -1308,7 +1308,7 @@ function openPlayerDetail(acc) {
     return infoRow("KYC (Whop)", `<span class="tag ${tag}">${label}</span>`);
   };
   const flagTag = (f) =>
-    `<span class="tag flag">${f === "arbitrage" ? "⚠ arbitrage" : f === "value" ? "⚠ value bet" : "⚠ " + esc(f)}</span>`;
+    `<span class="tag flag">${f === "arbitrage" ? "⚠ arbitrage" : f === "value" ? "⚠ value bet" : f === "email_mismatch" ? "⚠ jiný e-mail v checkoutu" : f === "multi_active" ? "⚠ 2. aktivní účet" : f === "reset_foreign" ? "⚠ reset cizího účtu" : f === "referral_email_mismatch" ? "⚠ sleva na jiný e-mail" : "⚠ " + esc(f)}</span>`;
 
   // jeden blok = jeden challenge účet vč. synchronizovaných pravidel
   const accBlock = (a) => {

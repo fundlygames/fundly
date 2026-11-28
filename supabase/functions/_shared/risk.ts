@@ -33,9 +33,18 @@ export async function computeServerRiskSignals(supabase: any, account: {
   created_at: string;
   // deno-lint-ignore no-explicit-any
   betting_profile?: any;
+  flags?: string[] | null;
 }): Promise<{ score: number; reasons: string[] }> {
   let score = 0;
   const reasons: string[] = [];
+
+  // CHECKOUT_EMAIL_MISMATCH (audit S5): nákup s jiným e-mailem ve formuláři než na Whop účtu.
+  const fl = Array.isArray(account.flags) ? account.flags : [];
+  if (fl.includes("email_mismatch")) {
+    const extra = ["multi_active", "reset_foreign", "referral_email_mismatch"].filter((f) => fl.includes(f));
+    score += extra.length ? RISK_CRITICAL : 30;
+    reasons.push(`CHECKOUT_EMAIL_MISMATCH: e-mail v checkoutu ≠ e-mail Whop účtu${extra.length ? ` (${extra.join(", ")})` : ""}`);
+  }
 
   // Čtyři nezávislé dotazy (žádný nepotřebuje výsledek jiného) — dřív šly
   // sekvenčně za sebou, což u sync-account (volá se na KAŽDÉ podání sázky)

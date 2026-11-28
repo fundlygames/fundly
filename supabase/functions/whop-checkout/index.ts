@@ -7,6 +7,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, handleCors, jsonResponse } from "../_shared/cors.ts";
+import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { packageByKey, whopPlanId, resetPrice, priceIn } from "../_shared/packages.ts";
 import { whopFetch } from "../_shared/whop.ts";
 import { launchCapacity, soldCount, isInvited } from "../_shared/capacity.ts";
@@ -37,10 +38,14 @@ serve(async (req) => {
     const { packageKey, email, reset, tracking, referralCode, currency } = await req.json();
 
     const pkg = packageByKey(String(packageKey ?? ""));
-    if (!pkg) return jsonResponse({ error: "Neznámý balíček." }, 400);
+    if (!pkg) return jsonResponse({ error: "Unknown package.", code: "UNKNOWN_PACKAGE" }, 400);
     if (!EMAIL_RE.test(String(email ?? ""))) {
-      return jsonResponse({ error: "Zadejte platný e-mail." }, 400);
+      return jsonResponse({ error: "Enter a valid e-mail address.", code: "INVALID_EMAIL" }, 400);
     }
+
+    // limit vytvořených checkoutů z jedné IP (audit S8)
+    const rlClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    if (!(await ipAllowed(rlClient, req, "whop-checkout", 30, 3600))) return rateLimitedResponse();
 
     let resetAccountId: string | null = null;
     let discount: CheckoutDiscount | null = null;
@@ -238,7 +243,7 @@ serve(async (req) => {
   } catch (err) {
     console.error("whop-checkout error:", err);
     return jsonResponse(
-      { error: err instanceof Error ? err.message : "Checkout se nepodařilo vytvořit." },
+      { error: "Could not open the payment gateway.", code: "CHECKOUT_FAILED" },
       500,
     );
   }

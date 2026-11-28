@@ -675,6 +675,12 @@
         showSoldOut();
       } else if (err.code === "ALREADY_ACTIVE") {
         showFallback(t("forms.alreadyActive"), null, true);
+      } else if (err.code === "INVALID_EMAIL") {
+        showFallback(t("co.errInvalidEmail"), null, true);
+      } else if (err.code === "CHECKOUT_FAILED" || err.code === "UNKNOWN_PACKAGE") {
+        showFallback("", state.checkoutUrl);
+      } else if (err.code === "RATE_LIMITED") {
+        showFallback(t("co.errRateLimited"), null, true);
       } else {
         showFallback(err.message, state.checkoutUrl);
       }

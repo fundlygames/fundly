@@ -8,6 +8,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { ipAllowed, rateLimitedResponse, clientIp } from "../_shared/rate-limit.ts";
+import { recordSignupIp } from "../_shared/mailbox.ts";
 import { sendEmail, previewWelcomeHtml, accountExistsSignInHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { allow } from "../_shared/throttle.ts";
@@ -40,6 +42,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    // limit volání z jedné IP (audit S8)
+    if (!(await ipAllowed(supabase, req, "preview-signup", 10, 3600))) return rateLimitedResponse();
 
     const { data: created, error: createError } = await supabase.auth.admin.createUser({
       email,
@@ -79,6 +83,7 @@ serve(async (req) => {
     }
 
     await supabase.from("preview_signups").insert({ user_id: created.user.id, email });
+    await recordSignupIp(supabase, created.user, clientIp(req));
 
     const lang = await userLang(supabase, { user: created.user, email, hint: langHint });
     const result = await sendEmail({

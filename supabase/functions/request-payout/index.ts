@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { fundedPayoutCap } from "../_shared/payout-cap.ts";
 import { fetchAllTickets } from "../_shared/account-tickets.ts";
+import { mfaSatisfied, MFA_REQUIRED_MSG } from "../_shared/mfa.ts";
 
 const MIN_PAYOUT = 10; // minimální výběr v USD
 const MAX_PAYOUT = 4000; // maximální výběr na jednu žádost v USD
@@ -37,6 +38,10 @@ serve(async (req) => {
     const user = userData?.user;
     if (userError || !user) {
       return jsonResponse({ error: "Please sign in to make a withdrawal." }, 401);
+    }
+    // účet se zapnutým 2FA: kód musí ověřit server, ne jen prohlížeč (audit S6)
+    if (!(await mfaSatisfied(supabase, user, token, req))) {
+      return jsonResponse({ error: MFA_REQUIRED_MSG, code: "MFA_REQUIRED" }, 403);
     }
 
     const { amount, method } = await req.json();

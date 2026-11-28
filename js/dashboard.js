@@ -19,6 +19,7 @@ function uiLocale() {
 // request-payout, profile-update, affiliate-stats) → překlad podle přesného textu; neznámé beze změny.
 const SERVER_MSG_KEYS = {
   "The entry was above the maximum entry size for your package.": "stake",
+  "Confirm your sign-in with your 2FA code first: sign out and sign in again.": "mfaRequired",
   "One of the odds was outside the allowed range (1.00–8.00).": "oddsRange",
   "A single ticket can't account for more than 40 % of the phase profit target.": "profitLimit",
   "You already had a pending bet on one of these matches.": "duplicateEvent",
@@ -3137,6 +3138,7 @@ if (wdForm) {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${sessionData?.session?.access_token || ""}`,
+              ...(typeof FundlyAuth !== "undefined" && FundlyAuth.deviceHeaders ? FundlyAuth.deviceHeaders() : {}),
             },
             body: JSON.stringify({ amount, method }),
           });
@@ -3534,7 +3536,7 @@ async function saveProfileSetting(patch) {
   if (!session) throw new Error(ft("forms.signInFirst"));
   const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/profile-update`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, ...(typeof FundlyAuth !== "undefined" && FundlyAuth.deviceHeaders ? FundlyAuth.deviceHeaders() : {}) },
     body: JSON.stringify(patch),
   });
   const data = await res.json().catch(() => ({}));
