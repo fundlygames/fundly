@@ -1,0 +1,39 @@
+# Nasazení webu na GitHub Pages JEN se soubory webu (audit S9, 28. 11. 2026).
+# Dřív se servíroval celý repozitář — i zdrojáky edge funkcí (supabase/), docs/ a AGENTS.md.
+# Aby se to projevilo, je potřeba v GitHubu jednou přepnout:
+#   Settings → Pages → Build and deployment → Source: "GitHub Actions".
+name: Deploy site to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site (only public files)
+        run: |
+          mkdir _site
+          cp -r *.html css js fonts assets .well-known _site/
+          cp manifest.webmanifest sw.js CNAME .nojekyll robots.txt _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

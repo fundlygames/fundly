@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /dashboard.html
+Disallow: /checkout.html
+Disallow: /certificate.html
+Disallow: /unsubscribe.html
+Disallow: /investors.html
+Disallow: /supabase/
+Disallow: /docs/
+Disallow: /tools/
