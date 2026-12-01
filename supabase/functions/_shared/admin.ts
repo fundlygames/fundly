@@ -1,6 +1,7 @@
 // Ověření admin přístupu: buď sdílené tajemství (x-admin-key), nebo
 // uživatelský JWT člena tabulky admin_users.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { jwtAal, hasVerifiedTotp } from "./mfa.ts";
 
 async function sha256(value: string): Promise<Uint8Array> {
   const digest = await crypto.subtle.digest(
@@ -51,7 +52,13 @@ async function isAdminUser(token: string): Promise<boolean> {
     .select("user_id")
     .eq("user_id", user.id)
     .maybeSingle();
-  return !!row;
+  if (!row) return false;
+  // admin se zapnutým 2FA: jen session ověřená kódem (aal2) — samotné heslo nestačí
+  if (jwtAal(token) !== "aal2" && (await hasVerifiedTotp(supabase, user))) {
+    console.error("isAdminUser: admin s 2FA bez ověřeného kódu (aal1)", user.id);
+    return false;
+  }
+  return true;
 }
 
 // Jen přihlášený admin (JWT člena admin_users) — pro peníze a schvalování (výplaty, fáze).

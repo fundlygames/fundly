@@ -337,6 +337,21 @@ async function adminFetch(fnName, body) {
   return data;
 }
 
+// 2FA výzva pro admina: vždy kód (bez „zapamatovaného zařízení"), pokud má účet TOTP
+let adminMfaPending = null;
+async function adminMfaChallenge() {
+  const client = await FundlyBackend.getClient();
+  if (!client) return null;
+  const { data } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (!data || data.nextLevel !== "aal2" || data.currentLevel === "aal2") return null;
+  const { data: factors } = await client.auth.mfa.listFactors();
+  const factor = (factors?.totp || []).find((f) => f.status === "verified");
+  if (!factor) return null;
+  const challenge = await client.auth.mfa.challenge({ factorId: factor.id });
+  if (challenge.error) return null;
+  return { factorId: factor.id, challengeId: challenge.data.id };
+}
+
 // přihlašovací formulář admina (e-mail + heslo, Supabase auth)
 function renderAdminGate(note) {
   const container = document.querySelector(".dash-main .container");
@@ -364,6 +379,10 @@ function renderAdminGate(note) {
           </button>
         </div>
       </div>
+      <div class="field" id="adminCodeField" hidden>
+        <label for="adminCode">Kód z aplikace (2FA)</label>
+        <input class="input" id="adminCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" />
+      </div>
       <button class="btn btn-primary" type="submit">Přihlásit se</button>
     </form>
     <p class="auth-note mt error" id="adminGateNote" ${note ? "" : "hidden"}>${esc(note)}</p>`;
@@ -371,15 +390,39 @@ function renderAdminGate(note) {
   document.getElementById("adminSignIn").addEventListener("submit", async (e) => {
     e.preventDefault();
     const noteEl = document.getElementById("adminGateNote");
-    const { error } = await FundlyAuth.signInWithPassword(
-      document.getElementById("adminEmail").value.trim(),
-      document.getElementById("adminPass").value,
-    );
-    if (error) {
-      noteEl.textContent = error.message || "Přihlášení se nepodařilo.";
+    const showErr = (msg) => {
+      noteEl.textContent = msg;
       noteEl.className = "auth-note mt error";
       noteEl.hidden = false;
-      return;
+    };
+    const codeField = document.getElementById("adminCodeField");
+    if (codeField.hidden) {
+      const { error } = await FundlyAuth.signInWithPassword(
+        document.getElementById("adminEmail").value.trim(),
+        document.getElementById("adminPass").value,
+      );
+      if (error) return showErr(error.message || "Přihlášení se nepodařilo.");
+      // 2FA: admin se zapnutým kódem musí session potvrdit (server jinak admin funkce nepustí)
+      const pending = await adminMfaChallenge().catch(() => null);
+      if (pending) {
+        adminMfaPending = pending;
+        codeField.hidden = false;
+        document.getElementById("adminCode").focus();
+        noteEl.textContent = "Zadej 6místný kód z autentizační aplikace.";
+        noteEl.className = "auth-note mt";
+        noteEl.hidden = false;
+        return;
+      }
+    } else {
+      const code = document.getElementById("adminCode").value.trim();
+      if (!/^\d{6}$/.test(code) || !adminMfaPending) return showErr("Zadej 6místný kód.");
+      const { error } = await FundlyAuth.mfaVerify(adminMfaPending.factorId, adminMfaPending.challengeId, code);
+      if (error) {
+        adminMfaPending = await adminMfaChallenge().catch(() => null);
+        return showErr("Kód nesedí nebo vypršel — zkus to znovu.");
+      }
+      adminMfaPending = null;
+      codeField.hidden = true;
     }
     try {
       await loadRealStats();
