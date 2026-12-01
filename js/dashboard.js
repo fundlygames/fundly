@@ -49,6 +49,8 @@ const SERVER_MSG_KEYS = {
   "Please sign in.": "signInShort",
   "Invalid access token.": "invalidToken",
   "That nickname isn't allowed — please choose another.": "nickBad",
+  "Nickname can only contain letters, numbers, spaces and _ . -": "nickChars",
+  "Fundly is not available in your country.": "restricted",
   "Nothing to update.": "nothing",
   "Update failed.": "updateFailed",
   "Affiliate stats could not be loaded.": "affFail",
@@ -135,7 +137,7 @@ document.addEventListener("click", (e) => {
 
 // ---------- section switching ----------
 // "nastroje" = Nástroje (kalkulačky + deník tipů, js/tools.js + js/journal.js)
-const views = ["prehled", "vykon", "sazeni", "zebricek", "vyplaty", "affiliate", "novinky", "nastroje", "akademie", "profil"];
+const views = ["prehled", "vykon", "predikce", "zebricek", "vyplaty", "affiliate", "novinky", "nastroje", "akademie", "profil"];
 
 // "More" sheet na mobilu: sekce, co se nevejdou do spodní lišty
 // (Leaderboard/Affiliate/Academy/Profile) — otevře se přes #dnavMoreBtn.
@@ -165,12 +167,14 @@ function renderRewardsLock() {
     <ol class="wl-steps">${step(1)}${step(2)}${step(3)}</ol>
     <p class="t-small">${esc(state.pendingPhase ? ftf("dashjs.rewardsLock.pending", { n: cur }) : ftf("dashjs.rewardsLock.now", { n: cur, pct }))}</p>
     <div class="progress"><span style="width:${state.pendingPhase ? 100 : pct}%"></span></div>
-    <button type="button" class="btn btn-primary" data-view-link="sazeni" style="margin-top:14px;width:100%">${esc(ft("dashjs.rewardsLock.cta"))}</button>`;
+    <button type="button" class="btn btn-primary" data-view-link="predikce" style="margin-top:14px;width:100%">${esc(ft("dashjs.rewardsLock.cta"))}</button>`;
 }
 
 // Přepínání sekcí přes historii prohlížeče: tlačítko Zpět na telefonu vrátí na předchozí
 // sekci (dřív zavřelo celý dashboard) a adresa dashboard#novinky otevře rovnou Novinky.
 const ROUTABLE_VIEWS = new Set([...views, "noaccount"]);
+// staré názvy sekcí v adrese (dřív #sazeni) — přesměrují se na nové
+const LEGACY_VIEWS = { sazeni: "predikce" };
 function goView(name) {
   showView(name);
   try {
@@ -179,6 +183,7 @@ function goView(name) {
 }
 window.addEventListener("popstate", (e) => {
   let v = (e.state && e.state.view) || location.hash.slice(1);
+  if (LEGACY_VIEWS[v]) v = LEGACY_VIEWS[v];
   if (v === "prehled" && document.body.classList.contains("limited")) v = "noaccount";
   if (ROUTABLE_VIEWS.has(v)) showView(v);
   else if (!location.hash || location.hash === "#") showView(document.body.classList.contains("limited") ? "noaccount" : "prehled");
@@ -194,7 +199,7 @@ function closeMoreSheet() {
 // Náhled zdarma (přihlášený, ale nikdy nic nezaplatil a nemá ani dobíhající 30denní přístup):
 // vidí jen zápasy a kurzy (bez možnosti podat tiket) a přehled účtu s nákupem. Ostatní
 // sekce (Akademie, Novinky, Nástroje, Výkon, Odměny, Profil…) jsou jen pro platící.
-const PREVIEW_VIEWS = new Set(["sazeni", "noaccount"]);
+const PREVIEW_VIEWS = new Set(["predikce", "noaccount"]);
 function showView(name) {
   const limited = document.body.classList.contains("limited");
   if (limited && name === "prehled") name = "noaccount";
@@ -213,14 +218,14 @@ function showView(name) {
   closeMoreSheet();
   // plovoucí "ticket added" lišta patří jen na Betting sekci
   const slipBar = document.getElementById("mobileSlipBar");
-  if (slipBar && name !== "sazeni") slipBar.hidden = true;
-  else if (slipBar && name === "sazeni" && typeof updateMobileSlipBar === "function") updateMobileSlipBar();
+  if (slipBar && name !== "predikce") slipBar.hidden = true;
+  else if (slipBar && name === "predikce" && typeof updateMobileSlipBar === "function") updateMobileSlipBar();
   window.scrollTo({ top: 0, behavior: "instant" });
   if (name === "prehled" && typeof renderPrehled === "function") renderPrehled();
   if (name === "vykon" && typeof renderVykon === "function") renderVykon();
-  if (name === "sazeni" && typeof renderBankBar === "function") renderBankBar();
-  if (name === "sazeni") renderFirstTipHint();
-  if (name === "sazeni") {
+  if (name === "predikce" && typeof renderBankBar === "function") renderBankBar();
+  if (name === "predikce") renderFirstTipHint();
+  if (name === "predikce") {
     const preview = document.getElementById("previewModePanel");
     if (preview) preview.hidden = !window.__noRealAccount;
   }
@@ -262,9 +267,17 @@ function newsThumb(i, cls) {
   const ph = `<div class="${cls} news-ph news-ph-${newsEsc(i.sport)}">${icon ? `<img src="assets/sports/${icon}.png" alt="" />` : `<img src="assets/logo.png" alt="" class="news-ph-logo" />`}</div>`;
   if (!i.image) return ph;
   // obrázek z RSS zdroje (náhled, který vydavatel sám nabízí); při chybě načtení náhradní ikona
-  return `<div class="${cls}"><img src="${newsEsc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-    onerror="this.parentNode.outerHTML=this.parentNode.dataset.ph" /></div>`.replace(`class="${cls}"`, `class="${cls}" data-ph="${newsEsc(ph)}"`);
+  return `<div class="${cls}"><img src="${newsEsc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-news-img /></div>`
+    .replace(`class="${cls}"`, `class="${cls}" data-ph="${newsEsc(ph)}"`);
 }
+// Náhled zprávy se nenačetl → náhradní ikona. Posluchač místo inline onerror (CSP, audit V3);
+// událost "error" nebublá, proto zachycení (capture) na úrovni dokumentu.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!img || img.tagName !== "IMG" || !img.hasAttribute("data-news-img")) return;
+  const box = img.parentNode;
+  if (box && box.dataset && box.dataset.ph) box.outerHTML = box.dataset.ph;
+}, true);
 function newsMeta(i) {
   const sp = i.sport && i.sport !== "other" ? `<span class="news-sport">${newsEsc(ft("dashjs.news.sport." + i.sport))}</span>` : "";
   return `<div class="news-meta"><span class="news-src">${newsEsc(i.source)}</span>${sp}<span>${newsEsc(timeAgo(i.published))}</span></div>`;
@@ -2340,7 +2353,7 @@ function renderMatchDetail(m) {
     detailMatch = null;
     openGroups = null;
     renderMatches();
-    window.scrollTo({ top: document.getElementById("view-sazeni").offsetTop - 60, behavior: "instant" });
+    window.scrollTo({ top: document.getElementById("view-predikce").offsetTop - 60, behavior: "instant" });
   });
 
   matchList.querySelectorAll(".mk-acc").forEach((d) => {
@@ -2779,7 +2792,7 @@ if (sportTabs) {
       detailMatch = head.closest("[data-match]").dataset.match;
       openGroups = null;
       renderMatches();
-      window.scrollTo({ top: document.getElementById("view-sazeni").offsetTop - 60, behavior: "instant" });
+      window.scrollTo({ top: document.getElementById("view-predikce").offsetTop - 60, behavior: "instant" });
     }
   });
 
@@ -2885,12 +2898,12 @@ if (sportTabs) {
 // burning through the odds-api rate budget for no visible benefit.
 async function autoRefreshLiveMatches() {
   if (!filters.live) return;
-  const view = document.getElementById("view-sazeni");
+  const view = document.getElementById("view-predikce");
   if (!view || view.hidden) return;
   try {
     cacheDrop(activeSport + ":live");
     const data = await loadSportEvents(activeSport, true);
-    if (!filters.live || document.getElementById("view-sazeni")?.hidden) return;
+    if (!filters.live || document.getElementById("view-predikce")?.hidden) return;
     sportEvents = data;
     requestLiveRender(); // počká, když hráč právě kliká; zachová pozici stránky
   } catch (e) { /* silent — next tick retries */ }
@@ -2942,7 +2955,7 @@ function applyLiveRow(m, row, withMarkets) {
 
 async function pollLiveOdds() {
   if (!filters.live || liveOddsBusy || document.hidden) return;
-  const view = document.getElementById("view-sazeni");
+  const view = document.getElementById("view-predikce");
   if (!view || view.hidden) return;
   const live = sportEvents.filter((m) => m.live && /^\d+$/.test(String(m.id)));
   if (!live.length) return;
@@ -3739,7 +3752,7 @@ function renderFirstTip() {
   card.innerHTML = `
     <div class="ft-head"><b>${esc(ft("dashjs.firstTip.title"))}</b><span>${esc(ft("dashjs.firstTip.sub"))}</span></div>
     <ol class="ft-steps">${steps}</ol>
-    <button type="button" class="btn btn-primary" data-view-link="sazeni" style="width:100%">${esc(ft("dashjs.firstTip.cta"))}</button>`;
+    <button type="button" class="btn btn-primary" data-view-link="predikce" style="width:100%">${esc(ft("dashjs.firstTip.cta"))}</button>`;
 }
 function renderFirstTipHint() {
   const hint = document.getElementById("firstTipHint");
@@ -4225,7 +4238,12 @@ document.addEventListener("fundly:lang-changed", () => {
 
 // úvodní sekce z adresy (dashboard#novinky) + výchozí stav historie
 (function initialRoute() {
-  const v = location.hash.slice(1);
+  let v = location.hash.slice(1);
+  // starý odkaz dashboard#sazeni (push notifikace, záložky) → nová sekce #predikce (audit S10)
+  if (LEGACY_VIEWS[v]) {
+    v = LEGACY_VIEWS[v];
+    try { history.replaceState(null, "", "#" + v); } catch (e) { /* */ }
+  }
   try { history.replaceState({ view: ROUTABLE_VIEWS.has(v) ? v : "prehled" }, ""); } catch (e) { /* */ }
   if (ROUTABLE_VIEWS.has(v) && v !== "prehled") setTimeout(() => showView(v), 0);
 })();

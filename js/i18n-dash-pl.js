@@ -647,6 +647,8 @@ FUNDLY_I18N.extend("pl", {
    "signInShort": "Zaloguj się.",
    "invalidToken": "Nieprawidłowy token dostępu.",
    "nickBad": "Ten pseudonim jest niedozwolony — wybierz inny.",
+   "nickChars": "Pseudonim może zawierać tylko litery, cyfry, spacje oraz _ . -",
+   "restricted": "Fundly nie jest dostępne w Twoim kraju.",
    "nothing": "Nic do zaktualizowania.",
    "updateFailed": "Aktualizacja nie powiodła się.",
    "affFail": "Nie udało się wczytać statystyk afiliacyjnych."

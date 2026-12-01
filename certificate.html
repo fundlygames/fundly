@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Certificate verification | Fundly</title>
   <meta name="description" content="Verify a Fundly Certified Analyst certificate issued for passing both evaluation phases of the Fundly Challenge." />
@@ -16,10 +18,10 @@
   <meta property="og:site_name" content="Fundly" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
-  <link rel="stylesheet" href="css/legal.css?v=20261201b" />
-  <link rel="stylesheet" href="css/certificate-page.css?v=20261201b" />
-  <script src="js/consent.js?v=20261201b"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
+  <link rel="stylesheet" href="css/legal.css?v=20261201c" />
+  <link rel="stylesheet" href="css/certificate-page.css?v=20261201c" />
+  <script src="js/consent.js?v=20261201c"></script>
 </head>
 <body>
 
@@ -149,7 +151,7 @@
       </div>
     </div>
   </footer>
-  <script src="js/config.js?v=20261201b"></script>
-  <script src="js/certificate-page.js?v=20261201b"></script>
+  <script src="js/config.js?v=20261201c"></script>
+  <script src="js/certificate-page.js?v=20261201c"></script>
 </body>
 </html>

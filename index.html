@@ -2,6 +2,8 @@
 <html lang="en" data-i18n-doc-title="meta.index">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fundly. Get simulated capital for your sports analytics, up to $100,000</title>
   <meta name="description" content="Sports analytics evaluation platform. Get up to $100,000 in simulated capital, keep up to 80 % of the performance reward from successful entries — no personal bankroll required." />
@@ -26,23 +28,14 @@
   <meta name="twitter:description" content="Sports analytics evaluation platform. Get up to $100,000 in simulated capital, keep up to 80% of the performance reward from successful entries — no personal bankroll required." />
   <meta name="twitter:image" content="https://fundly.games/assets/og-image.png" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
   <!-- Měření (Meta Pixel, Microsoft Clarity, Google Analytics): tady jen fronty volání.
        Skutečné skripty načte js/consent.js AŽ po souhlasu s cookies (zákon č. 127/2005 Sb.). -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-C01K5JXEGQ');
-    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);
-    fbq('init', '1872298250403527');
-    fbq('track', 'PageView');
-    window.clarity = window.clarity || function(){(window.clarity.q = window.clarity.q || []).push(arguments)};
-  </script>
-  <script src="js/consent.js?v=20261201b"></script>
+  <script src="js/analytics-stub.js?v=20261201c"></script>
+  <script src="js/consent.js?v=20261201c"></script>
   <!-- backend (Supabase/Whop) — defer, page works without it too (demo mode) -->
-  <script defer src="js/config.js?v=20261201b"></script>
-  <script defer src="js/whop.js?v=20261201b"></script>
+  <script defer src="js/config.js?v=20261201c"></script>
+  <script defer src="js/whop.js?v=20261201c"></script>
 </head>
 <body>
 
@@ -72,7 +65,7 @@
         <button class="btn btn-ghost" data-auth="login" type="button" data-i18n="nav.login">Log in</button>
         <a class="btn btn-primary" href="#packages" data-quickstart="advanced" data-i18n="nav.startChallenge">Start the Challenge</a>
       </div>
-      <button class="nav-burger" id="navBurger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
+      <button class="nav-burger" id="navBurger" type="button" aria-label="Open menu" data-i18n-aria-label="a11y.openMenu" aria-expanded="false" aria-controls="mobileMenu">
         <svg class="ic-open" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         <svg class="ic-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
@@ -116,7 +109,7 @@
     </section>
 
     <!-- ============ STATS ============ -->
-    <section class="stats-strip" aria-label="Fundly in numbers">
+    <section class="stats-strip" aria-label="Fundly in numbers" data-i18n-aria-label="a11y.stats">
       <div class="container">
         <div class="stats-grid">
           <div class="stat-tile reveal"><div class="num">2</div><div class="lbl" data-i18n="stats.phases">Evaluation phases</div></div>
@@ -477,7 +470,7 @@
   <!-- ============ AUTH MODAL ============ -->
   <div class="modal-backdrop" id="authModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-      <button class="modal-close" id="authClose" aria-label="Close">
+      <button class="modal-close" id="authClose" aria-label="Close" data-i18n-aria-label="a11y.close">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <div class="modal-head">
@@ -529,7 +522,7 @@
   <!-- ============ DISCOUNT POPUP (email capture, 30% off) ============ -->
   <div class="modal-backdrop" id="discountModal" hidden>
     <div class="modal discount-modal" role="dialog" aria-modal="true" aria-labelledby="discountTitle">
-      <button class="modal-close" id="discountClose" aria-label="Close">
+      <button class="modal-close" id="discountClose" aria-label="Close" data-i18n-aria-label="a11y.close">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <div class="discount-hero" aria-hidden="true">
@@ -558,7 +551,7 @@
   <!-- ============ PREVIEW SIGNUP (free account, no purchase) ============ -->
   <div class="modal-backdrop" id="previewModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
-      <button class="modal-close" id="previewClose" aria-label="Close">
+      <button class="modal-close" id="previewClose" aria-label="Close" data-i18n-aria-label="a11y.close">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <div class="modal-head">
@@ -589,15 +582,15 @@
     </div>
   </div>
 
-  <script src="js/packages.js?v=20261201b"></script>
-  <script src="js/portfolio.js?v=20261201b"></script>
-  <script src="js/i18n.js?v=20261201b"></script>
-  <script src="js/main.js?v=20261201b"></script>
-  <script defer src="js/vsl.js?v=20261201b"></script>
-  <script src="js/discount-popup.js?v=20261201b"></script>
-  <script src="js/promo-banner.js?v=20261201b"></script>
-  <script src="js/track.js?v=20261201b"></script>
-  <script src="js/pwa.js?v=20261201b"></script>
-  <script src="js/telegram-widget.js?v=20261201b"></script>
+  <script src="js/packages.js?v=20261201c"></script>
+  <script src="js/portfolio.js?v=20261201c"></script>
+  <script src="js/i18n.js?v=20261201c"></script>
+  <script src="js/main.js?v=20261201c"></script>
+  <script defer src="js/vsl.js?v=20261201c"></script>
+  <script src="js/discount-popup.js?v=20261201c"></script>
+  <script src="js/promo-banner.js?v=20261201c"></script>
+  <script src="js/track.js?v=20261201c"></script>
+  <script src="js/pwa.js?v=20261201c"></script>
+  <script src="js/telegram-widget.js?v=20261201c"></script>
 </body>
 </html>

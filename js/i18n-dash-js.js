@@ -224,7 +224,7 @@ FUNDLY_I18N.extend("en", { dashjs: {
     cooldown: "You can request your next payout starting {date} (14-day cooldown between payouts).",
     aboveShare: "The requested amount is above your available performance reward ({amount}).",
     signIn: "Please sign in first.", signInShort: "Please sign in.", invalidToken: "Invalid access token.",
-    nickBad: "That nickname isn't allowed — please choose another.", nothing: "Nothing to update.", updateFailed: "Update failed.",
+    nickBad: "That nickname isn't allowed — please choose another.", nickChars: "Nickname can only contain letters, numbers, spaces and _ . -", restricted: "Fundly is not available in your country.", nothing: "Nothing to update.", updateFailed: "Update failed.",
     affFail: "Affiliate stats could not be loaded.",
   },
 } });
@@ -451,7 +451,7 @@ FUNDLY_I18N.extend("cs", { dashjs: {
     cooldown: "O další odměnu můžeš požádat od {date} (mezi odměnami je 14denní odstup).",
     aboveShare: "Požadovaná částka je vyšší než tvoje dostupná výkonnostní odměna ({amount}).",
     signIn: "Nejprve se prosím přihlas.", signInShort: "Přihlas se prosím.", invalidToken: "Neplatný přístupový token.",
-    nickBad: "Tuhle přezdívku nelze použít — vyber si prosím jinou.", nothing: "Není co aktualizovat.", updateFailed: "Aktualizace selhala.",
+    nickBad: "Tuhle přezdívku nelze použít — vyber si prosím jinou.", nickChars: "Přezdívka smí obsahovat jen písmena, číslice, mezeru a _ . -", restricted: "Fundly není ve tvé zemi dostupné.", nothing: "Není co aktualizovat.", updateFailed: "Aktualizace selhala.",
     affFail: "Affiliate statistiky se nepodařilo načíst.",
   },
 } });

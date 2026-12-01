@@ -647,6 +647,8 @@ FUNDLY_I18N.extend("hu", {
    "signInShort": "Kérjük, jelentkezz be.",
    "invalidToken": "Érvénytelen hozzáférési token.",
    "nickBad": "Ez a becenév nem engedélyezett — válassz másikat.",
+   "nickChars": "A becenév csak betűket, számokat, szóközt és _ . - karaktereket tartalmazhat.",
+   "restricted": "A Fundly nem érhető el az országodban.",
    "nothing": "Nincs mit frissíteni.",
    "updateFailed": "A frissítés nem sikerült.",
    "affFail": "A partnerstatisztikákat nem sikerült betölteni."

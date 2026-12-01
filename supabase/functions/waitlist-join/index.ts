@@ -7,6 +7,7 @@ import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail, waitlistJoinedHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { packageByKey } from "../_shared/packages.ts";
+import { verifyPow, powFailedResponse } from "../_shared/pow.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,7 +20,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, packageKey, lang: langHint } = await req.json();
+    const { email, packageKey, lang: langHint, pow } = await req.json();
     const cleanEmail = String(email ?? "").trim();
     if (!EMAIL_RE.test(cleanEmail)) {
       return jsonResponse({ error: "Enter a valid email address." }, 400);
@@ -32,6 +33,8 @@ serve(async (req) => {
     );
     // limit volání z jedné IP (audit S8)
     if (!(await ipAllowed(supabase, req, "waitlist-join", 10, 3600))) return rateLimitedResponse();
+    // neviditelná ochrana proti skriptům (proof-of-work, audit S8)
+    if (!(await verifyPow(supabase, pow))) return powFailedResponse();
 
     // e-mail může na waitlistu být jen jednou — opakované přihlášení tiše
     // aktualizuje jen preferovaný balíček, nezaloží duplicitu.

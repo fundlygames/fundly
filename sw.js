@@ -27,7 +27,7 @@ self.addEventListener("fetch", (event) => {
    Payload: { title, body, url, tag, kind }. Nic se tu necachuje — jen se zobrazí upozornění
    a po klepnutí se otevře / zaostří dashboard na správné sekci. */
 const PUSH_ICON = "assets/icons/icon-192.png";
-const PUSH_VIEWS = { results: "vykon", matches: "sazeni", limit: "prehled" };
+const PUSH_VIEWS = { results: "vykon", matches: "predikce", limit: "prehled" };
 
 self.addEventListener("push", (event) => {
   let data = {};

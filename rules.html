@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Challenge Rules | Fundly</title>
   <meta name="description" content="Challenge, Verification and Partner Account rules for the Fundly Games evaluation platform." />
   <meta name="theme-color" content="#020204" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
-  <link rel="stylesheet" href="css/legal.css?v=20261201b" />
-  <script src="js/consent.js?v=20261201b"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
+  <link rel="stylesheet" href="css/legal.css?v=20261201c" />
+  <script src="js/consent.js?v=20261201c"></script>
 </head>
 <body>
 
@@ -254,9 +256,9 @@
       </div>
     </div>
   </footer>
-  <script src="js/legal-lang.js?v=20261201b"></script>
+  <script src="js/legal-lang.js?v=20261201c"></script>
 
-  <script src="js/promo-banner.js?v=20261201b"></script>
-  <script src="js/telegram-widget.js?v=20261201b"></script>
+  <script src="js/promo-banner.js?v=20261201c"></script>
+  <script src="js/telegram-widget.js?v=20261201c"></script>
 </body>
 </html>

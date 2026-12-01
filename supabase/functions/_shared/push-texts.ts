@@ -92,7 +92,7 @@ export function matchPayload(
     body: lang === "cs"
       ? `${clip(w.label, 120)} · podej tip, dokud je čas.`
       : `${clip(w.label, 120)} · place your tip before kick-off.`,
-    url: "dashboard#sazeni",
+    url: "dashboard#predikce",
     tag: `match-${w.event_id}`,
     kind: "matches",
   };

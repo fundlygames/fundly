@@ -13,6 +13,7 @@ import { recordSignupIp } from "../_shared/mailbox.ts";
 import { sendEmail, previewWelcomeHtml, accountExistsSignInHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { allow } from "../_shared/throttle.ts";
+import { verifyPow, powFailedResponse } from "../_shared/pow.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
@@ -44,6 +45,8 @@ serve(async (req) => {
     );
     // limit volání z jedné IP (audit S8)
     if (!(await ipAllowed(supabase, req, "preview-signup", 10, 3600))) return rateLimitedResponse();
+    // neviditelná ochrana proti skriptům (proof-of-work, audit S8)
+    if (!(await verifyPow(supabase, body.pow))) return powFailedResponse();
 
     const { data: created, error: createError } = await supabase.auth.admin.createUser({
       email,

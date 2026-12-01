@@ -1582,5 +1582,5 @@ body.limited .limited-only { display: inline-flex; }
    (showView() je navíc přesměruje na přehled účtu). */
 .preview-only { display: none; }
 body.preview-locked .preview-only { display: block; }
-body.preview-locked [data-view]:not([data-view="prehled"]):not([data-view="sazeni"]),
+body.preview-locked [data-view]:not([data-view="prehled"]):not([data-view="predikce"]),
 body.preview-locked .dnav-group { display: none !important; }

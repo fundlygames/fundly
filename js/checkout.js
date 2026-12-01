@@ -43,7 +43,7 @@
     const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/waitlist-join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, packageKey: state.pkg, lang: (document.documentElement.lang || "en") }),
+      body: JSON.stringify({ email, packageKey: state.pkg, lang: (document.documentElement.lang || "en"), pow: await FundlyPow.solve() }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || t("co.errJoinWaitlist"));
@@ -681,6 +681,8 @@
         showFallback("", state.checkoutUrl);
       } else if (err.code === "RATE_LIMITED") {
         showFallback(t("co.errRateLimited"), null, true);
+      } else if (err.code === "RESTRICTED_COUNTRY") {
+        showFallback(t("co.errRestricted"), null, true);
       } else {
         showFallback(err.message, state.checkoutUrl);
       }
