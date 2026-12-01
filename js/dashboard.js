@@ -191,15 +191,22 @@ function closeMoreSheet() {
   if (btn) btn.setAttribute("aria-expanded", "false");
 }
 
+// Náhled zdarma (přihlášený, ale nikdy nic nezaplatil a nemá ani dobíhající 30denní přístup):
+// vidí jen zápasy a kurzy (bez možnosti podat tiket) a přehled účtu s nákupem. Ostatní
+// sekce (Akademie, Novinky, Nástroje, Výkon, Odměny, Profil…) jsou jen pro platící.
+const PREVIEW_VIEWS = new Set(["sazeni", "noaccount"]);
 function showView(name) {
+  const limited = document.body.classList.contains("limited");
+  if (limited && name === "prehled") name = "noaccount";
+  if (document.body.classList.contains("preview-locked") && !PREVIEW_VIEWS.has(name)) name = "noaccount";
   views.forEach((v) => {
     document.getElementById(`view-${v}`).hidden = v !== name;
   });
   // omezený režim (bez aktivního účtu): přehled účtů ↔ Akademie / Novinky (přístup 30 dní po nákupu)
   const naView = document.getElementById("view-noaccount");
-  if (naView && document.body.classList.contains("limited")) naView.hidden = name !== "noaccount";
+  if (naView && limited) naView.hidden = name !== "noaccount";
   document.querySelectorAll("[data-view]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.view === name);
+    b.classList.toggle("active", b.dataset.view === name || (name === "noaccount" && b.dataset.view === "prehled"));
   });
   const moreBtn = document.getElementById("dnavMoreBtn");
   if (moreBtn) moreBtn.classList.toggle("active", MORE_SHEET_VIEWS.includes(name));
@@ -1026,12 +1033,14 @@ function showLimitedDashboard(accounts) {
   if (pastPanel) pastPanel.hidden = !accounts.length;
   // Hodnota i po neúspěchu: poplatek kupuje přístup k platformě na 30 dní (Akademie, novinky) —
   // po spálení účtu zůstává přístup do konce těch 30 dní od začátku poslední výzvy.
+  const until = accounts.reduce((m, a) => {
+    const from = new Date(a.phase_started_at || a.created_at).getTime();
+    return Number.isFinite(from) ? Math.max(m, from + 30 * 864e5) : m;
+  }, 0);
+  // bez zaplaceného přístupu → náhled zdarma: jen zápasy (viz PREVIEW_VIEWS)
+  document.body.classList.toggle("preview-locked", !(until > Date.now()));
   const accessPanel = document.getElementById("naAccessPanel");
   if (accessPanel) {
-    const until = accounts.reduce((m, a) => {
-      const from = new Date(a.phase_started_at || a.created_at).getTime();
-      return Number.isFinite(from) ? Math.max(m, from + 30 * 864e5) : m;
-    }, 0);
     accessPanel.hidden = !(until > Date.now());
     if (until > Date.now()) {
       document.getElementById("naAccessText").textContent = ftf("dashjs.news.accessUntil", {
@@ -1230,7 +1239,7 @@ async function syncChallengeAccount() {
     // would keep silently blocking bet placement (see the placeBet handler)
     // for an account that's actually real and active.
     document.querySelectorAll(".buy-challenge-cta").forEach((btn) => { btn.hidden = true; });
-    document.body.classList.remove("limited");
+    document.body.classList.remove("limited", "preview-locked");
     window.__noRealAccount = false;
     window.FundlyPromo?.setActivePlayer(true); // aktivní hráč slevový banner nepotřebuje
 
