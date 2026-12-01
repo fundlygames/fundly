@@ -647,6 +647,8 @@ FUNDLY_I18N.extend("es", {
    "signInShort": "Inicia sesión.",
    "invalidToken": "Token de acceso no válido.",
    "nickBad": "Ese apodo no está permitido: elige otro.",
+   "nickChars": "El apodo solo puede contener letras, números, espacios y _ . -",
+   "restricted": "Fundly no está disponible en tu país.",
    "nothing": "Nada que actualizar.",
    "updateFailed": "Error al actualizar.",
    "affFail": "No se pudieron cargar las estadísticas de afiliados."

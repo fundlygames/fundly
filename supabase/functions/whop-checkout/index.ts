@@ -12,6 +12,7 @@ import { packageByKey, whopPlanId, resetPrice, priceIn } from "../_shared/packag
 import { whopFetch } from "../_shared/whop.ts";
 import { launchCapacity, soldCount, isInvited } from "../_shared/capacity.ts";
 import { resolveCheckoutDiscount, discountedPrice, type CheckoutDiscount, type ReferralStatus } from "../_shared/referral.ts";
+import { restrictedCountry } from "../_shared/restricted.ts";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,7 +36,14 @@ serve(async (req) => {
   }
 
   try {
-    const { packageKey, email, reset, tracking, referralCode, currency } = await req.json();
+    const { packageKey, email, reset, tracking, referralCode, currency, tz } = await req.json();
+
+    // vyloučené země (restricted-countries.html) — audit S12
+    const blockedCc = restrictedCountry(req, tz);
+    if (blockedCc) {
+      console.log("whop-checkout: vyloučená země", blockedCc, req.headers.has("cf-ipcountry") ? "(hlavička)" : "(časové pásmo)");
+      return jsonResponse({ error: "Fundly is not available in your country.", code: "RESTRICTED_COUNTRY" }, 403);
+    }
 
     const pkg = packageByKey(String(packageKey ?? ""));
     if (!pkg) return jsonResponse({ error: "Unknown package.", code: "UNKNOWN_PACKAGE" }, 400);

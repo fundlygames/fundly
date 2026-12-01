@@ -2,6 +2,8 @@
 <html lang="en" data-i18n-doc-title="meta.getStarted">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Get Started | Fundly — Simulated Capital for Sports Analysts</title>
   <meta name="description" content="Pick your simulated capital, see your targets and limits instantly, then start the Fundly Challenge. Up to $100,000, 80% performance split, no personal bankroll required." />
@@ -26,28 +28,19 @@
   <meta name="twitter:description" content="Pick your capital tier and start your Challenge. Up to $100,000 in simulated capital, 80% performance split, fully simulated — no personal bankroll required." />
   <meta name="twitter:image" content="https://fundly.games/assets/og-image.png" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
-  <link rel="stylesheet" href="css/get-started.css?v=20261201b" />
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
+  <link rel="stylesheet" href="css/get-started.css?v=20261201c" />
   <!-- Měření (Meta Pixel, Microsoft Clarity, Google Analytics): tady jen fronty volání.
        Skutečné skripty načte js/consent.js AŽ po souhlasu s cookies (zákon č. 127/2005 Sb.). -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-C01K5JXEGQ');
-    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);
-    fbq('init', '1872298250403527');
-    fbq('track', 'PageView');
-    window.clarity = window.clarity || function(){(window.clarity.q = window.clarity.q || []).push(arguments)};
-  </script>
-  <script src="js/consent.js?v=20261201b"></script>
+  <script src="js/analytics-stub.js?v=20261201c"></script>
+  <script src="js/consent.js?v=20261201c"></script>
   <!-- backend (Supabase/Whop) + shared package data — defer, page works without it too -->
-  <script defer src="js/config.js?v=20261201b"></script>
-  <script defer src="js/packages.js?v=20261201b"></script>
-  <script defer src="js/whop.js?v=20261201b"></script>
-  <script defer src="js/i18n.js?v=20261201b"></script>
-  <script defer src="js/get-started.js?v=20261201b"></script>
-  <script defer src="js/vsl.js?v=20261201b"></script>
+  <script defer src="js/config.js?v=20261201c"></script>
+  <script defer src="js/packages.js?v=20261201c"></script>
+  <script defer src="js/whop.js?v=20261201c"></script>
+  <script defer src="js/i18n.js?v=20261201c"></script>
+  <script defer src="js/get-started.js?v=20261201c"></script>
+  <script defer src="js/vsl.js?v=20261201c"></script>
 </head>
 <body>
 
@@ -291,14 +284,14 @@
     </div>
   </footer>
 
-  <script src="js/promo-banner.js?v=20261201b"></script>
-  <script src="js/track.js?v=20261201b"></script>
-  <script src="js/pwa.js?v=20261201b"></script>
-  <script src="js/telegram-widget.js?v=20261201b"></script>
+  <script src="js/promo-banner.js?v=20261201c"></script>
+  <script src="js/track.js?v=20261201c"></script>
+  <script src="js/pwa.js?v=20261201c"></script>
+  <script src="js/telegram-widget.js?v=20261201c"></script>
   <!-- ============ DISCOUNT POPUP (email capture, 30% off) ============ -->
   <div class="modal-backdrop" id="discountModal" hidden>
     <div class="modal discount-modal" role="dialog" aria-modal="true" aria-labelledby="discountTitle">
-      <button class="modal-close" id="discountClose" aria-label="Close">
+      <button class="modal-close" id="discountClose" aria-label="Close" data-i18n-aria-label="a11y.close">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <div class="discount-hero" aria-hidden="true">
@@ -324,6 +317,6 @@
     </div>
   </div>
 
-  <script defer src="js/discount-popup.js?v=20261201b"></script>
+  <script defer src="js/discount-popup.js?v=20261201c"></script>
 </body>
 </html>

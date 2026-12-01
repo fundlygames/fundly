@@ -2,15 +2,17 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin | Fundly</title>
   <meta name="description" content="Interní administrace Fundly — finance, hráči, diagnostika." />
   <meta name="theme-color" content="#020204" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
-  <link rel="stylesheet" href="css/dashboard.css?v=20261201b" />
-  <link rel="stylesheet" href="css/admin.css?v=20261201b" />
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261201c" />
+  <link rel="stylesheet" href="css/admin.css?v=20261201c" />
 </head>
 <body>
 
@@ -516,9 +518,9 @@
     </div>
   </div>
 
-  <script src="js/config.js?v=20261201b"></script>
-  <script src="js/whop.js?v=20261201b"></script>
-  <script src="js/packages.js?v=20261201b"></script>
-  <script src="js/admin.js?v=20261201b"></script>
+  <script src="js/config.js?v=20261201c"></script>
+  <script src="js/whop.js?v=20261201c"></script>
+  <script src="js/packages.js?v=20261201c"></script>
+  <script src="js/admin.js?v=20261201c"></script>
 </body>
 </html>

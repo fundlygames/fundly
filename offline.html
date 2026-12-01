@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https: 'sha256-USzZkJBCZMV0aZuWvLfXW0wP6ySFZ4I2ang/AgwIGz0='; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#020204" />
   <title>Offline | Fundly</title>
@@ -19,11 +21,12 @@
     <img src="assets/icons/icon-192.png" alt="Fundly" />
     <h1>You're offline</h1>
     <p>Fundly needs an internet connection to show live odds and your account. Check your connection and try again.</p>
-    <button onclick="location.reload()">Try again</button>
+    <button type="button">Try again</button>
   </main>
   <script>
     // bez sítě: překlad přímo tady (externí skripty offline nejsou k dispozici)
     (function () {
+      document.querySelector("button").addEventListener("click", function () { location.reload(); });
       var l = "en";
       try { l = localStorage.getItem("fundly:lang") || (navigator.language || "en").slice(0, 2); } catch (e) { /* */ }
       if (l !== "cs" && l !== "sk") return;

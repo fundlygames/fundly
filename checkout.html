@@ -2,6 +2,8 @@
 <html lang="en" data-i18n-doc-title="meta.checkout">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP (audit V3): žádné inline skripty ani eval; externí skripty jen přes https -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:; upgrade-insecure-requests" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Checkout | Fundly</title>
@@ -27,8 +29,8 @@
   <meta name="twitter:description" content="Complete your Fundly Challenge sign-up. Up to $100,000 in simulated capital, 80% performance split, fully simulated." />
   <meta name="twitter:image" content="https://fundly.games/assets/og-image.png" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="stylesheet" href="css/style.css?v=20261201b" />
-  <link rel="stylesheet" href="css/checkout.css?v=20261201b" />
+  <link rel="stylesheet" href="css/style.css?v=20261201c" />
+  <link rel="stylesheet" href="css/checkout.css?v=20261201c" />
   <!-- Warm up the connection to Whop's embedded-checkout CDN and cache the
        loader script ahead of time — step 3 only actually runs it once the
        user reaches payment, but the DNS/TLS handshake and script download
@@ -38,25 +40,16 @@
   <link rel="prefetch" as="script" href="https://js.whop.com/static/checkout/loader.js" />
   <!-- Měření (Meta Pixel, Microsoft Clarity, Google Analytics): tady jen fronty volání.
        Skutečné skripty načte js/consent.js AŽ po souhlasu s cookies (zákon č. 127/2005 Sb.). -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-C01K5JXEGQ');
-    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);
-    fbq('init', '1872298250403527');
-    fbq('track', 'PageView');
-    window.clarity = window.clarity || function(){(window.clarity.q = window.clarity.q || []).push(arguments)};
-  </script>
-  <script src="js/consent.js?v=20261201b"></script>
+  <script src="js/analytics-stub.js?v=20261201c"></script>
+  <script src="js/consent.js?v=20261201c"></script>
   <!-- backend (Supabase/Whop) + shared package data — defer, page works in demo mode too -->
-  <script defer src="js/config.js?v=20261201b"></script>
-  <script defer src="js/packages.js?v=20261201b"></script>
-  <script defer src="js/portfolio.js?v=20261201b"></script>
-  <script defer src="js/whop.js?v=20261201b"></script>
-  <script defer src="js/i18n.js?v=20261201b"></script>
-  <script defer src="js/referral.js?v=20261201b"></script>
-  <script defer src="js/checkout.js?v=20261201b"></script>
+  <script defer src="js/config.js?v=20261201c"></script>
+  <script defer src="js/packages.js?v=20261201c"></script>
+  <script defer src="js/portfolio.js?v=20261201c"></script>
+  <script defer src="js/whop.js?v=20261201c"></script>
+  <script defer src="js/i18n.js?v=20261201c"></script>
+  <script defer src="js/referral.js?v=20261201c"></script>
+  <script defer src="js/checkout.js?v=20261201c"></script>
 </head>
 <body>
 
@@ -159,7 +152,7 @@
 
               <label class="consent">
                 <input type="checkbox" id="consentTerms" />
-                <span data-i18n-html="co.agreeTermsHtml">I am 18 or older and I agree to the <a href="terms" class="lnk" target="_blank" rel="noopener">terms and conditions</a> and the <a href="privacy" class="lnk" target="_blank" rel="noopener">privacy policy</a>.</span>
+                <span data-i18n-html="co.agreeTermsHtml">I am 18 or older and I agree to the <a href="terms" class="lnk" target="_blank" rel="noopener">terms and conditions</a> and the <a href="privacy" class="lnk" target="_blank" rel="noopener">privacy policy</a>, and I am not located in or a resident of a <a href="restricted-countries" class="lnk" target="_blank" rel="noopener">restricted country</a>.</span>
               </label>
               <label class="consent">
                 <input type="checkbox" id="consentRules" />
@@ -229,8 +222,8 @@
     <button class="btn btn-primary" id="coMbCta" type="button" data-i18n="co.continueBtn">Continue</button>
   </div>
 
-  <script src="js/promo-banner.js?v=20261201b"></script>
-  <script src="js/track.js?v=20261201b"></script>
-  <script src="js/telegram-widget.js?v=20261201b"></script>
+  <script src="js/promo-banner.js?v=20261201c"></script>
+  <script src="js/track.js?v=20261201c"></script>
+  <script src="js/telegram-widget.js?v=20261201c"></script>
 </body>
 </html>

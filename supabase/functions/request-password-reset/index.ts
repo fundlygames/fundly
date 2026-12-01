@@ -13,6 +13,7 @@ import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { allow } from "../_shared/throttle.ts";
 import { userLang } from "../_shared/user-lang.ts";
+import { verifyPow, powFailedResponse } from "../_shared/pow.ts";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://fundly.games";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -69,6 +70,8 @@ serve(async (req) => {
     );
     // limit volání z jedné IP (audit S8)
     if (!(await ipAllowed(supabase, req, "request-password-reset", 10, 3600))) return rateLimitedResponse();
+    // neviditelná ochrana proti skriptům (proof-of-work, audit S8)
+    if (!(await verifyPow(supabase, body.pow))) return powFailedResponse();
 
     // Nejvýš 1 reset e-mail za minutu na adresu — jinak šlo cizí schránku zahltit.
     // Odpověď je stejná i při omezení (viz "Same response either way").

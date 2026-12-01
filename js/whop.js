@@ -121,6 +121,41 @@ function trackingContext() {
   };
 }
 
+// Neviditelná ochrana formulářů (proof-of-work, audit S8) — žádná CAPTCHA třetí strany.
+// Server (pow-challenge) zadá úlohu, prohlížeč cca 0,5–2 s hledá číslo, jehož SHA-256 se
+// shoduje se zadáním, a řešení se pošle s formulářem. Botovi to zdraží každý pokus.
+// Když úloha nejde načíst nebo vyřešit, vrátí null a server pak formulář odmítne
+// (CAPTCHA_FAILED) — hláška vyzve k obnovení stránky.
+const FundlyPow = {
+  async solve() {
+    try {
+      if (typeof FUNDLY_SUPABASE_URL === "undefined" || !window.crypto || !crypto.subtle) return null;
+      const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/pow-challenge`, { method: "POST" });
+      if (!res.ok) return null;
+      const c = await res.json();
+      const max = Number(c.maxnumber) || 0;
+      const target = String(c.challenge || "");
+      if (!c.salt || target.length !== 64 || max <= 0) return null;
+      const want = new Uint8Array(target.match(/../g).map((h) => parseInt(h, 16)));
+      const enc = new TextEncoder();
+      const same = (buf) => {
+        const a = new Uint8Array(buf);
+        for (let i = 0; i < 32; i++) if (a[i] !== want[i]) return false;
+        return true;
+      };
+      const BATCH = 400; // digest běží mimo hlavní vlákno — po dávkách je to rychlejší
+      for (let start = 0; start <= max; start += BATCH) {
+        const nums = [];
+        for (let n = start; n < Math.min(start + BATCH, max + 1); n++) nums.push(n);
+        const hashes = await Promise.all(nums.map((n) => crypto.subtle.digest("SHA-256", enc.encode(c.salt + n))));
+        const i = hashes.findIndex(same);
+        if (i >= 0) return { salt: c.salt, challenge: target, number: nums[i], signature: c.signature };
+      }
+    } catch (e) { /* bez řešení */ }
+    return null;
+  },
+};
+
 const FundlyCheckout = {
   // Creates a Whop checkout session via the edge function and returns the whole
   // response ({ checkoutUrl, sessionId, planId, discount, referralStatus }) without
@@ -133,6 +168,8 @@ const FundlyCheckout = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           packageKey, email, tracking: trackingContext(),
+          // časové pásmo → kontrola vyloučených zemí na serveru (audit S12); IP se nikam neposílá
+          tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })(),
           // měna webu (cs → Kč); cenu si server bere ze své mapy balíčků
           currency: typeof siteCurrency === "function" ? siteCurrency() : "usd",
           ...(opts && opts.reset ? { reset: true } : {}),
@@ -269,7 +306,7 @@ const FundlyAuth = {
       const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/request-password-reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, lang: document.documentElement.lang || "en" }),
+        body: JSON.stringify({ email, lang: document.documentElement.lang || "en", pow: await FundlyPow.solve() }),
       });
       if (!res.ok) return { error: { message: "Could not send the reset e-mail." } };
       return { error: null };

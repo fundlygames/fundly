@@ -76,7 +76,7 @@
       const res = await fetch(`${FUNDLY_SUPABASE_URL}/functions/v1/discount-signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, lang: (window.FUNDLY_I18N && FUNDLY_I18N.getLang && FUNDLY_I18N.getLang()) || null, attribution: typeof getAttribution === "function" ? getAttribution() : null }),
+        body: JSON.stringify({ email, lang: (window.FUNDLY_I18N && FUNDLY_I18N.getLang && FUNDLY_I18N.getLang()) || null, attribution: typeof getAttribution === "function" ? getAttribution() : null, pow: typeof FundlyPow !== "undefined" ? await FundlyPow.solve() : null }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(res.status === 400 && typeof t === "function" ? t("co.errInvalidEmail") : (typeof t === "function" ? t("forms.discountFailed") : "Could not send the code."));

@@ -602,7 +602,7 @@ const Portfolio = (() => {
       return { ok: false, error: portfolioT("dashjs.val.breached", "This account has breached its loss limit and is closed. Buy a new Challenge to keep trading.") };
     }
     if (state.pendingPhase) {
-      return { ok: false, error: portfolioT("dashjs.val.pendingPhase", "You cleared this phase's target — betting is paused while our team reviews and approves the move to the next phase.") };
+      return { ok: false, error: portfolioT("dashjs.val.pendingPhase", "You cleared this phase's target — tipping is paused while our team reviews and approves the move to the next phase.") };
     }
     if (!selections || !selections.length) return { ok: false, error: portfolioT("dashjs.val.empty", "Your ticket is empty.") };
     // Past-post guard: odds-api.io occasionally still lists an event as

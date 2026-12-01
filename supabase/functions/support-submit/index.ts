@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail } from "../_shared/email.ts";
+import { verifyPow, powFailedResponse } from "../_shared/pow.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,7 +27,7 @@ serve(async (req) => {
     // limit volání z jedné IP (audit S8)
     if (!(await ipAllowed(supabase, req, "support-submit", 10, 3600))) return rateLimitedResponse();
 
-    const { email, subject, message, source } = await req.json();
+    const { email, subject, message, source, pow } = await req.json();
     if (!EMAIL_RE.test(String(email ?? ""))) {
       return jsonResponse({ error: "Enter a valid email address." }, 400);
     }
@@ -43,6 +44,8 @@ serve(async (req) => {
       const { data } = await supabase.auth.getUser(token);
       userId = data?.user?.id ?? null;
     }
+    // nepřihlášený odesílatel musí projít neviditelnou ochranou (proof-of-work, audit S8)
+    if (!userId && !(await verifyPow(supabase, pow))) return powFailedResponse();
 
     const { data: ticket, error } = await supabase
       .from("support_tickets")

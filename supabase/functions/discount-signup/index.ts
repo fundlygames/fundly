@@ -10,6 +10,7 @@ import { ipAllowed, rateLimitedResponse } from "../_shared/rate-limit.ts";
 import { sendEmail, discountCodeHtml, subjects } from "../_shared/email.ts";
 import { userLang } from "../_shared/user-lang.ts";
 import { allow } from "../_shared/throttle.ts";
+import { verifyPow, powFailedResponse } from "../_shared/pow.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE = "NEWFUNDLY";
@@ -36,6 +37,8 @@ serve(async (req) => {
     );
     // limit volání z jedné IP (audit S8)
     if (!(await ipAllowed(supabase, req, "discount-signup", 10, 3600))) return rateLimitedResponse();
+    // neviditelná ochrana proti skriptům (proof-of-work, audit S8)
+    if (!(await verifyPow(supabase, body.pow))) return powFailedResponse();
 
     // e-mail může požádat o kód jen jednou — opakované odeslání tiše
     // neselže, jen se nezaloží duplicitní řádek (kód je stejně pořád stejný).

@@ -122,3 +122,6 @@ verify_jwt = false
 
 [functions.mfa-device]
 verify_jwt = false
+
+[functions.pow-challenge]
+verify_jwt = false
