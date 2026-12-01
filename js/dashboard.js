@@ -1480,7 +1480,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", pollRemoteAccountSync);
 
 // ---------- betting (live data from odds-api.io) ----------
-// API_BASE/API_KEY/BOOKMAKER/CACHE_TTL/cacheGet/cacheSet/cacheDrop/apiGet: see js/portfolio.js
+// BOOKMAKER/CACHE_TTL/cacheGet/cacheSet/cacheDrop/apiGet: see js/portfolio.js
 const ODDS_MIN = 1.0;
 const ODDS_MAX = 8.0;
 const oddsRangeText = () => ftf("dashjs.common.oddsRange", { min: ODDS_MIN.toFixed(2), max: ODDS_MAX.toFixed(2) });

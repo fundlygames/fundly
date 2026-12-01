@@ -2,9 +2,8 @@
    (balíček, zůstatek, tikety). Načítá se před dashboard.js (a main.js),
    obojí sdílí tyto globální funkce/objekty. */
 
-const API_BASE = "https://api.odds-api.io/v3";
-// POZOR: klíč je v klientském JS viditelný, pro produkci patří za vlastní proxy.
-const API_KEY = "ce3091bbbb4c283c68c0d51cee36f37bd259db6d6931c81ec214e518cb79ae0b";
+// Klíč k odds-api v prohlížeči NENÍ (byl veřejně vidět a kdokoli mohl vyčerpat naši kvótu).
+// Všechna data jdou přes edge funkci odds-feed (klíč drží jen server, secret ODDS_API_KEY).
 // Plán odds-api.io je omezený na max 2 bookmakery zvolené na účtu (Bet365 +
 // iFortuna CZ od 23. 11. 2026 — celé karty UFC i Oktagon; předtím Tipsport.cz, jehož MMA
 // odds-api nestahuje, a do 22. 11. Sportsbet.com.au). Srovnání viz docs/odds-analysis/.
@@ -193,16 +192,12 @@ async function apiGetRaw(path, params) {
   return apiGetDirect(path, params);
 }
 
+// Přímé volání odds-api z prohlížeče je vypnuté (klíč patří jen serveru). Když odds-feed
+// nejde, volající dostane chybu a nabídka se zkusí načíst znovu později.
 async function apiGetDirect(path, params) {
-  const { fresh: _fresh, ...rest } = params || {}; // "fresh" zná jen odds-feed
-  const q = new URLSearchParams({ ...rest, apiKey: API_KEY });
-  const res = await fetch(`${API_BASE}${path}?${q}`);
-  if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
+  const err = new Error("odds-feed unavailable");
+  err.status = 503;
+  throw err;
 }
 
 // ---------- value-bet detection (forbidden strategy flag) ----------
